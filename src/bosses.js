@@ -5,7 +5,7 @@ U.Boss = function (g, kind, x, y) {
   var d = U.BOSSES[kind];
   this.g = g; this.kind = kind; this.d = d;
   this.spr = U.sprites[d.sprite];
-  this.x = x; this.y = y; this.w = d.w; this.h = d.h;
+  this.x = x; this.y = y; this.w = d.w * U.S; this.h = d.h * U.S;
   this.vx = 0; this.vy = 0; this.face = -1;
   this.hpMax = d.hp * (1 + (g.save.difficulty - 1) * 0.25);
   this.hp = this.hpMax;
@@ -26,7 +26,11 @@ U.Boss.prototype.hurt = function (dmg, dir) {
   }
   this.hp -= dmg;
   this.stun = Math.min(.18, .10 + dmg * .002);
-  U.audio.sfx('hit'); U.fx.stop(.05); U.camera.kick(2);
+  U.audio.sfx('hit'); U.fx.stop(.06); U.camera.kick(3);
+  if ((this.voiceCd || 0) <= 0) {
+    this.voiceCd = .55;
+    U.audio.sfx(this.kind === 'seolran' ? 'scream_f' : 'scream');
+  }
   U.fx.spawn(this.x + this.w / 2, this.y + 12, 6,
     { col: '#c04858', spd: 110, life: .3, ang: dir > 0 ? 0 : Math.PI, spread: 2 });
   U.fx.text(this.x + 6, this.y - 6, '' + Math.round(dmg), '#ffd070');
@@ -62,7 +66,8 @@ U.Boss.prototype.kill = function () {
   this.dead = true; this.state = 'death'; this.t = 0; this.ft = 0;
   this.vx = 0;
   if (this.shadow) this.shadow.dead = true;
-  U.audio.sfx('die'); U.camera.kick(7); U.fx.bang('#fff', .2);
+  U.audio.sfx('die');
+  U.audio.sfx(this.kind === 'seolran' ? 'scream_f' : 'scream_die'); U.camera.kick(7); U.fx.bang('#fff', .2);
   U.fx.spawn(this.x + 7, this.y + 14, 30, { col: '#2a2030', spd: 150, life: 1.1, grav: 40 });
   this.g.onBossDead(this);
 };
@@ -115,14 +120,15 @@ U.Boss.prototype.start = function (name) {
 };
 
 U.Boss.prototype.swing = function (reach, dmg, h, kb) {
+  reach *= U.S;
   this.g.hits.push(new U.Hit({
     x: this.face > 0 ? this.x + this.w : this.x - reach,
-    y: this.y + 2, w: reach, h: h || 24,
+    y: this.y + 2, w: reach, h: (h || 24) * U.S,
     dmg: dmg, kb: kb || 150, dir: this.face, owner: 'enemy', life: .11
   }));
   U.audio.sfx('slash2');
-  U.fx.slash(this.x + 7 + this.face * 16, this.y + 12, this.face,
-    this.phase >= 2 && this.kind === 'suil' ? 'rgba(200,110,220,.9)' : 'rgba(255,190,190,.8)');
+  U.fx.slash(this.x + this.w / 2 + this.face * 22, this.y + this.h * .45, this.face,
+    this.phase >= 2 && this.kind === 'suil' ? 'rgba(210,110,230,.95)' : 'rgba(255,175,175,.9)', 1.35);
 };
 
 U.Boss.prototype.shoot = function (kind, ang, spd, dmg) {
@@ -137,6 +143,7 @@ U.Boss.prototype.update = function (dt, w, g) {
   if (this.stun > 0) this.stun -= dt;
   if (this.cd > 0) this.cd -= dt;
   if (this.invuln > 0) this.invuln -= dt;
+  if (this.voiceCd > 0) this.voiceCd -= dt;
 
   if (this.dead) {
     this.vx *= .86; this.vy += U.GRAV * dt; w.move(this, dt);
@@ -296,7 +303,7 @@ U.Boss.prototype.animate = function (dt) {
 };
 
 U.Boss.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.CELL / 2 - cx, y = this.y + this.h - U.CELL + 3 - cy;
+  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
   // 예비 동작 경고
   if (this.act && this.fired === 0 && this.actT > .1) {
     ctx.save(); ctx.globalAlpha = .35 + Math.sin(this.actT * 34) * .25;
@@ -310,7 +317,7 @@ U.Boss.prototype.draw = function (ctx, cx, cy) {
   if (this.kind === 'suil' && this.phase === 2) {
     ctx.save(); ctx.globalAlpha = .3 + Math.sin(this.t * 6) * .12;
     ctx.fillStyle = '#6B2D5C';
-    ctx.beginPath(); ctx.arc(x + 24, y + 30, 20, 0, 6.3); ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.arc(x + U.DRAW / 2, y + U.DRAW * .62, 28, 0, 6.3); ctx.fill(); ctx.restore();
   }
 };
 
@@ -319,7 +326,7 @@ U.Shadow = function (g, owner, x, y) {
   this.g = g; this.owner = owner;
   this.spr = U.sprites.mooyoung;
   this.d = { exp: 30 };
-  this.x = x; this.y = y; this.w = 13; this.h = 27;
+  this.x = x; this.y = y; this.w = 13 * U.S; this.h = 27 * U.S;
   this.vx = 0; this.vy = 0; this.face = 1;
   this.hp = 45; this.hpMax = 45;
   this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
@@ -358,8 +365,8 @@ U.Shadow.prototype.update = function (dt, w, g) {
   }
   if (this.state === 'atk1' && !this.attacked && this.t > .28) {
     this.attacked = true;
-    g.hits.push(new U.Hit({ x: this.face > 0 ? this.x + this.w : this.x - 26,
-      y: this.y + 3, w: 26, h: 22, dmg: 8, kb: 130, dir: this.face, owner: 'enemy', life: .1 }));
+    g.hits.push(new U.Hit({ x: this.face > 0 ? this.x + this.w : this.x - 26 * U.S,
+      y: this.y + 3, w: 26 * U.S, h: 22 * U.S, dmg: 8, kb: 130, dir: this.face, owner: 'enemy', life: .1 }));
     U.audio.sfx('slash1');
   }
   if (this.state === 'atk1' && this.t > .6) this.state = 'idle';
@@ -370,7 +377,7 @@ U.Shadow.prototype.update = function (dt, w, g) {
 };
 U.Shadow.prototype.animate = U.Enemy.prototype.animate;
 U.Shadow.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.CELL / 2 - cx, y = this.y + this.h - U.CELL + 3 - cy;
+  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
   ctx.save();
   ctx.globalAlpha = .85;
   if (ctx.filter !== undefined) ctx.filter = 'brightness(0.2) saturate(0)';
@@ -379,10 +386,10 @@ U.Shadow.prototype.draw = function (ctx, cx, cy) {
   ctx.restore();
   // 요녹 눈
   ctx.fillStyle = '#3FBFA0';
-  ctx.fillRect(x + (this.face < 0 ? 20 : 26), y + 17, 2, 2);
+  ctx.fillRect(x + (this.face < 0 ? 30 : 40), y + 26, 3, 3);
   if (this.hp < this.hpMax) {
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(this.x - cx - 3, this.y - cy - 7, 18, 3);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(this.x - cx - 3, this.y - cy - 9, 24, 3);
     ctx.fillStyle = '#3FBFA0';
-    ctx.fillRect(this.x - cx - 3, this.y - cy - 7, 18 * U.clamp(this.hp / this.hpMax, 0, 1), 3);
+    ctx.fillRect(this.x - cx - 3, this.y - cy - 9, 24 * U.clamp(this.hp / this.hpMax, 0, 1), 3);
   }
 };

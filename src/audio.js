@@ -27,10 +27,10 @@ U.audio = {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
-    this.master = this.ctx.createGain(); this.master.gain.value = 0.55;
+    this.master = this.ctx.createGain(); this.master.gain.value = 0.62;
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.5;
-    this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = 0.9;
+    this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = 1.25;
     this.musicGain.connect(this.master); this.sfxGain.connect(this.master);
     this.ready = true;
   },
@@ -124,16 +124,50 @@ U.audio = {
     o.start(t); o.stop(t + dur);
   },
 
-  // ─────────────────────────────── 효과음 28종
+  /* 비명 — 성대(톱니파) + 포먼트(밴드패스 2개) + 거친 숨(노이즈)
+     타격이 들어갔을 때 적이 내지르는 소리. 음높이를 매번 흔들어 반복 피로를 줄인다. */
+  voice: function (t, f0, f1, dur, gain, rasp) {
+    if (!this.ready || this.muted) return;
+    var c = this.ctx;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+    // 목소리 떨림
+    var v = c.createOscillator(), vg = c.createGain();
+    v.frequency.value = 16 + Math.random() * 10; vg.gain.value = f0 * 0.05;
+    v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + dur);
+
+    var mix = c.createGain();
+    [700, 1180, 2600].forEach(function (fq, i) {
+      var bp = c.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = fq * (0.9 + Math.random() * 0.2);
+      bp.Q.value = 6 - i * 1.5;
+      var fg = c.createGain(); fg.gain.value = [1, .65, .3][i];
+      o.connect(bp); bp.connect(fg); fg.connect(mix);
+    });
+    mix.connect(g); g.connect(this.sfxGain);
+    o.start(t); o.stop(t + dur + .05);
+    if (rasp) this.noise(t, dur * .8, 1500, 1.2, gain * .45);
+  },
+
+  // ─────────────────────────────── 효과음
   sfx: function (name) {
     if (!this.ready || this.muted) return;
     var t = this.ctx.currentTime, A = this;
     switch (name) {
-      case 'slash1': A.noise(t, .12, 2600, 2.5, .35); A.blip(t, 900, 240, .09, 'sawtooth', .10); break;
-      case 'slash2': A.noise(t, .13, 2200, 2.5, .38); A.blip(t, 780, 200, .10, 'sawtooth', .11); break;
-      case 'slash3': A.noise(t, .22, 1500, 1.8, .50); A.blip(t, 520, 90, .20, 'sawtooth', .18);
-                     A.blip(t + .01, 160, 60, .28, 'sine', .22); break;
-      case 'hit':    A.noise(t, .10, 700, 1, .45); A.blip(t, 220, 70, .10, 'square', .16); break;
+      case 'slash1': A.noise(t, .16, 2800, 2.5, .62); A.blip(t, 1050, 220, .12, 'sawtooth', .20);
+                     A.blip(t + .01, 300, 110, .16, 'square', .12); break;
+      case 'slash2': A.noise(t, .18, 2300, 2.5, .66); A.blip(t, 880, 180, .14, 'sawtooth', .22);
+                     A.blip(t + .01, 260, 90, .18, 'square', .13); break;
+      case 'slash3': A.noise(t, .30, 1500, 1.6, .88); A.blip(t, 560, 70, .26, 'sawtooth', .34);
+                     A.blip(t + .01, 170, 48, .38, 'sine', .40);
+                     A.blip(t + .03, 2400, 700, .22, 'square', .20); break;
+      case 'hit':    A.noise(t, .14, 620, 1, .70); A.blip(t, 240, 60, .14, 'square', .28);
+                     A.blip(t + .01, 90, 45, .20, 'sine', .24); break;
       case 'hurt':   A.noise(t, .16, 480, .8, .40); A.blip(t, 300, 90, .16, 'sawtooth', .14); break;
       case 'clang':  A.blip(t, 3200, 1600, .16, 'square', .14); A.blip(t + .01, 2100, 900, .22, 'triangle', .12); break;
       case 'parry':  A.blip(t, 2400, 3600, .10, 'square', .16); A.blip(t + .05, 3600, 1200, .22, 'sine', .14);
@@ -163,6 +197,15 @@ U.audio = {
       case 'wire':   A.blip(t, 1800, 600, .16, 'triangle', .12); A.noise(t, .12, 2400, 2, .16); break;
       case 'ore':    A.blip(t, 1200, 1800, .10, 'triangle', .12); A.blip(t + .07, 1800, 2400, .12, 'triangle', .10); break;
       case 'bell':   A.blip(t, 2000, 1900, .5, 'sine', .14); A.blip(t + .02, 3000, 2850, .45, 'sine', .09); break;
+      // ── 비명 ──
+      case 'scream': var f = 210 + Math.random() * 190;
+                     A.voice(t, f, f * .45, .26 + Math.random() * .14, .30, true); break;
+      case 'scream_f': var ff = 380 + Math.random() * 200;
+                     A.voice(t, ff, ff * .5, .30 + Math.random() * .14, .28, true); break;
+      case 'scream_die': var fd = 240 + Math.random() * 140;
+                     A.voice(t, fd * 1.25, fd * .28, .85, .34, true);
+                     A.noise(t + .4, .5, 500, .8, .22); break;
+      case 'grunt':  A.voice(t, 150 + Math.random() * 50, 90, .20, .26, false); break;
     }
   },
 
@@ -209,7 +252,7 @@ U.audio = {
   setMagi: function (v) { this.magi = v; },
   toggleMute: function () {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.55;
+    if (this.master) this.master.gain.value = this.muted ? 0 : 0.62;
     return this.muted;
   }
 };

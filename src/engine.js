@@ -4,7 +4,9 @@ var U = window.U || {};
 window.U = U;
 
 U.W = 480; U.H = 270; U.TILE = 16;
-U.CELL = 48;                       // 스프라이트 셀 크기
+U.CELL = 48;                       // 스프라이트 원본 셀 크기
+U.S = 1.5;                         // ★ 캐릭터 확대 배율 — 그림·충돌·공격 사거리에 모두 적용된다
+U.DRAW = U.CELL * U.S;             // 화면에 그려지는 실제 크기 (72px)
 U.STEP = 1 / 60;                   // 고정 타임스텝
 
 // ───────────────────────────────────────────── 수학 유틸
@@ -87,16 +89,16 @@ U.Sprite.prototype.draw = function (ctx, x, y, anim, frame, flip, alpha) {
   var a = this.anims[anim] || this.anims.idle;
   if (!a) return;
   var f = Math.floor(frame) % a.frames;
-  var sx = f * U.CELL, sy = a.row * U.CELL;
+  var sx = f * U.CELL, sy = a.row * U.CELL, D = U.DRAW;
   ctx.save();
   if (alpha !== undefined) ctx.globalAlpha = alpha;
   if (flip) {
-    ctx.translate(Math.round(x) + U.CELL, Math.round(y));
+    ctx.translate(Math.round(x) + D, Math.round(y));
     ctx.scale(-1, 1);
-    ctx.drawImage(this.img, sx, sy, U.CELL, U.CELL, 0, 0, U.CELL, U.CELL);
+    ctx.drawImage(this.img, sx, sy, U.CELL, U.CELL, 0, 0, D, D);
   } else {
     ctx.drawImage(this.img, sx, sy, U.CELL, U.CELL,
-      Math.round(x), Math.round(y), U.CELL, U.CELL);
+      Math.round(x), Math.round(y), D, D);
   }
   ctx.restore();
 };
@@ -163,8 +165,17 @@ U.fx = {
       });
     }
   },
-  slash: function (x, y, dir, col) {
-    this.list.push({ slash: true, x: x, y: y, dir: dir, life: .13, max: .13, col: col || 'rgba(230,240,255,.9)' });
+  slash: function (x, y, dir, col, size) {
+    size = size || 1;
+    this.list.push({
+      slash: true, x: x, y: y, dir: dir, size: size,
+      life: .13 * size, max: .13 * size, col: col || 'rgba(230,240,255,.95)'
+    });
+    // 참격 궤적을 따라 흩어지는 불꽃
+    this.spawn(x, y, Math.round(7 * size), {
+      col: '#fdf6e0', spd: 190 * size, life: .28, grav: 60,
+      ang: dir > 0 ? 0 : Math.PI, spread: 1.9, size: 2
+    });
   },
   text: function (x, y, s, col) {
     this.list.push({ txt: s, x: x, y: y, vy: -30, life: .7, max: .7, col: col || '#fff' });
@@ -194,11 +205,19 @@ U.fx = {
         ctx.fillStyle = p.col; ctx.font = '8px "Malgun Gothic"'; ctx.textAlign = 'center';
         ctx.fillText(p.txt, Math.round(p.x - cx), Math.round(p.y - cy));
       } else if (p.slash) {
-        ctx.strokeStyle = p.col; ctx.lineWidth = 2 + 3 * t;
-        ctx.beginPath();
-        ctx.arc(Math.round(p.x - cx), Math.round(p.y - cy), 16 + (1 - t) * 8,
-          p.dir > 0 ? -0.9 : Math.PI + 0.9, p.dir > 0 ? 0.9 : Math.PI - 0.9, p.dir < 0);
-        ctx.stroke();
+        // 참격 — 바깥 궤적 + 안쪽 흰 심지 2겹으로 그려 훨씬 강렬하게 보이게 한다
+        var S = p.size || 1;
+        var px = Math.round(p.x - cx), py = Math.round(p.y - cy);
+        var r = (20 + (1 - t) * 18) * S;
+        var a0 = p.dir > 0 ? -1.15 : Math.PI + 1.15;
+        var a1 = p.dir > 0 ? 1.15 : Math.PI - 1.15;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = Math.min(.85, t * 1.3);
+        ctx.strokeStyle = p.col; ctx.lineWidth = (1.5 + 5 * t) * S;
+        ctx.beginPath(); ctx.arc(px, py, r, a0, a1, p.dir < 0); ctx.stroke();
+        ctx.globalAlpha = Math.min(.95, t * 1.6);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (0.6 + 1.6 * t) * S;
+        ctx.beginPath(); ctx.arc(px, py, r * 1.02, a0 * .78, a1 * .78, p.dir < 0); ctx.stroke();
       } else {
         ctx.fillStyle = p.col;
         var s = p.size * (0.4 + t);

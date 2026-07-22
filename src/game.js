@@ -268,8 +268,9 @@ U.Game.prototype.update = function (dt) {
     U.audio.sfx('dash');
     U.fx.spawn(p.x + 6, p.y + 12, 10, { col: '#c0d0e0', spd: 110, life: .35 });
     // 교체 공격
-    this.hits.push(new U.Hit({ x: p.x - 18, y: p.y, w: 48, h: 26, dmg: 12 * p.dmgMul(),
-      kb: 150, dir: p.face, owner: 'player', life: .1, pierce: 99 }));
+    this.hits.push(new U.Hit({ x: p.x - 27, y: p.y - 6, w: 72, h: 45, dmg: 12 * p.dmgMul(),
+      kb: 150, dir: p.face, owner: 'player', life: .14, pierce: 99 }));
+    U.fx.slash(p.x + p.w / 2, p.y + p.h * .45, p.face, 'rgba(200,225,255,.95)', 1.4);
     U.fx.text(p.x + 6, p.y - 14, U.CHARSTATS[s.who].name, '#dfe8ff');
   }
 

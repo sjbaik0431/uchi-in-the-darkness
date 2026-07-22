@@ -17,7 +17,7 @@ U.Hit = function (o) {
 U.Player = function (game, who) {
   this.g = game;
   this.setChar(who || 'uchi');
-  this.x = 80; this.y = 100; this.w = 12; this.h = 26;
+  this.x = 80; this.y = 100; this.w = 12 * U.S; this.h = 26 * U.S;
   this.vx = 0; this.vy = 0; this.face = 1;
   this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
   this.combo = 0; this.comboWin = 0; this.iframe = 0; this.stun = 0;
@@ -82,7 +82,7 @@ U.Player.prototype.hurt = function (dmg, dir) {
   this.iframe = .55; this.stun = .28;
   this.vx = dir * 110; this.vy = -110;
   this.setState('hurt');
-  U.audio.sfx('hurt'); U.camera.kick(4); U.fx.stop(.05);
+  U.audio.sfx('hurt'); U.audio.sfx('grunt'); U.camera.kick(5); U.fx.stop(.06);
   U.fx.spawn(this.x + 6, this.y + 10, 8, { col: '#a03040', spd: 90, life: .35 });
   if (s.hp <= 0) this.die('전투 불능');
   return true;
@@ -112,21 +112,27 @@ U.Player.prototype.attack = function (heavy) {
 U.Player.prototype.spawnHit = function () {
   var d = U.ATK[this.who][this.atkIdx];
   if (this.who === 'gildong') {           // 길동 — 화살 발사
-    this.g.projectiles.push(new U.Arrow(this.x + 6 + this.face * 10, this.y + 9,
-      this.face * 300, 0, d.dmg * this.dmgMul(), 'player'));
+    this.g.projectiles.push(new U.Arrow(this.x + this.w / 2 + this.face * 14, this.y + this.h * .35,
+      this.face * 560, -12, d.dmg * this.dmgMul(), 'player'));
     U.audio.sfx('bow');
+    U.fx.spawn(this.x + this.w / 2 + this.face * 16, this.y + this.h * .35, 5,
+      { col: '#e8dcb8', spd: 130, life: .2, ang: this.face > 0 ? 0 : Math.PI, spread: .7 });
+    U.camera.kick(1.5);
     return;
   }
-  var reach = d.reach;
+  var reach = d.reach * U.S * 1.25;   // 확대 배율 + 판정 확장
   this.g.hits.push(new U.Hit({
-    // 판정 높이를 넉넉히 잡는다 — 한 단 높거나 낮은 적도 벨 수 있어야 답답하지 않다
-    x: this.face > 0 ? this.x + this.w - 2 : this.x + 2 - reach,
-    y: this.y - 6, w: reach, h: d.height || 34,
+    // 판정을 넉넉히 잡는다 — 한 단 높거나 낮은 적도 벨 수 있어야 답답하지 않다
+    x: this.face > 0 ? this.x + this.w - 6 : this.x + 6 - reach,
+    y: this.y - 10 * U.S, w: reach, h: (d.height || 34) * U.S,
     dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
-    life: .10, stun: d.stun, pierce: 99
+    life: .15, stun: d.stun, pierce: 99
   }));
-  U.fx.slash(this.x + 6 + this.face * 14, this.y + 12, this.face,
-    this.magiTier() >= 2 ? 'rgba(200,120,220,.95)' : 'rgba(230,240,255,.9)');
+  var heavy = this.atkIdx === 2;
+  U.fx.slash(this.x + this.w / 2 + this.face * 20, this.y + this.h * .45, this.face,
+    this.magiTier() >= 2 ? 'rgba(215,130,235,.95)' : 'rgba(235,245,255,.95)',
+    heavy ? 1.55 : 1.05);
+  U.camera.kick(heavy ? 4 : 2);
 };
 
 U.Player.prototype.magiBurst = function () {
@@ -136,7 +142,7 @@ U.Player.prototype.magiBurst = function () {
   this.addMagi(14);
   U.audio.sfx('magi'); U.camera.kick(6); U.fx.bang('#6B2D5C', .12);
   this.g.hits.push(new U.Hit({
-    x: this.x - 40, y: this.y - 10, w: 92, h: 44,
+    x: this.x - 60, y: this.y - 18, w: 138, h: 66,
     dmg: 26 * this.dmgMul(), kb: 240, dir: this.face, owner: 'player',
     life: .16, stun: .5, pierce: 99
   }));
@@ -284,7 +290,7 @@ U.Player.prototype.animate = function (dt) {
 };
 
 U.Player.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.CELL / 2 - cx, y = this.y + this.h - U.CELL + 3 - cy;
+  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
   var flick = this.iframe > 0 && Math.floor(this.iframe * 30) % 2 === 0;
   if (flick) ctx.globalAlpha = .45;
   this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
@@ -303,18 +309,18 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
 U.Arrow = function (x, y, vx, vy, dmg, owner, kind) {
   this.x = x; this.y = y; this.w = 6; this.h = 3;
   this.vx = vx; this.vy = vy; this.dmg = dmg; this.owner = owner;
-  this.life = 2.4; this.kind = kind || 'arrow'; this.dead = false;
+  this.life = 3.4; this.kind = kind || 'arrow'; this.dead = false;
 };
 U.Arrow.prototype.update = function (dt, w, g) {
   this.life -= dt;
-  if (this.kind === 'arrow') this.vy += 240 * dt;
+  if (this.kind === 'arrow') this.vy += (this.owner === 'player' ? 38 : 240) * dt;
   this.x += this.vx * dt; this.y += this.vy * dt;
   if (this.life <= 0) this.dead = true;
   if (w.solidAt(this.x, this.y)) {
     this.dead = true;
     U.fx.spawn(this.x, this.y, 4, { col: '#9a8a7a', spd: 60, life: .25 });
   }
-  var box = { x: this.x - 3, y: this.y - 3, w: 8, h: 7 };
+  var box = { x: this.x - 6, y: this.y - 6, w: 14, h: 13 };   // 명중 판정도 넉넉히
   if (this.owner === 'player') {
     for (var i = 0; i < g.enemies.length; i++) {
       var e = g.enemies[i];
@@ -339,9 +345,14 @@ U.Arrow.prototype.draw = function (ctx, cx, cy) {
     ctx.fillStyle = '#3FBFA0';
     ctx.beginPath(); ctx.arc(this.x - cx, this.y - cy, 1.6, 0, 6.3); ctx.fill();
   } else {
-    ctx.strokeStyle = '#d8c8a8'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(this.x - cx - this.vx * .012, this.y - cy - this.vy * .012);
-    ctx.lineTo(this.x - cx, this.y - cy); ctx.stroke();
+    var ax = this.x - cx, ay = this.y - cy;
+    var tx = ax - this.vx * .026, ty = ay - this.vy * .026;
+    ctx.strokeStyle = 'rgba(255,240,190,.35)'; ctx.lineWidth = 4;   // 잔광
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.strokeStyle = '#e8d8a8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(tx * .5 + ax * .5, ty * .5 + ay * .5); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.fillStyle = '#fff6d8';                                       // 촉
+    ctx.beginPath(); ctx.arc(ax, ay, 2.4, 0, 6.3); ctx.fill();
   }
   ctx.restore();
 };
@@ -352,7 +363,7 @@ U.Enemy = function (g, type, x, y) {
   var d = U.ENEMY[type];
   this.d = d;
   this.spr = U.sprites[d.sprite];
-  this.x = x; this.y = y; this.w = d.w || 12; this.h = d.h || 26;
+  this.x = x; this.y = y; this.w = (d.w || 12) * U.S; this.h = (d.h || 26) * U.S;
   this.vx = 0; this.vy = 0; this.face = -1;
   this.hp = d.hp * (1 + g.save.chapter * .12); this.hpMax = this.hp;
   this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
@@ -368,7 +379,12 @@ U.Enemy.prototype.hurt = function (dmg, dir, stun) {
   if (!this.d.heavy) this.vy = -60;
   this.state = 'hurt'; this.t = 0; this.ft = 0;
   this.alert = 6;
-  U.audio.sfx('hit'); U.fx.stop(.045); U.camera.kick(2);
+  U.audio.sfx('hit'); U.fx.stop(.06); U.camera.kick(3);
+  // 비명 — 너무 잦으면 시끄러우니 쿨다운을 둔다
+  if (this.type !== 'yomul' && (this.voiceCd || 0) <= 0) {
+    this.voiceCd = .45;
+    U.audio.sfx('scream');
+  }
   U.fx.spawn(this.x + this.w / 2, this.y + 10, 7,
     { col: '#c04858', spd: 110, life: .35, ang: dir > 0 ? 0 : Math.PI, spread: 2 });
   U.fx.text(this.x + 6, this.y - 6, '' + Math.round(dmg), '#ffe0a0');
@@ -378,6 +394,7 @@ U.Enemy.prototype.hurt = function (dmg, dir, stun) {
 U.Enemy.prototype.kill = function () {
   this.dead = true; this.state = 'death'; this.t = 0; this.ft = 0;
   U.audio.sfx('die');
+  if (this.type !== 'yomul') U.audio.sfx('scream_die');
   U.fx.spawn(this.x + 6, this.y + 12, 14, { col: '#2a2030', spd: 120, life: .6, grav: 60 });
   this.g.onKill(this);
 };
@@ -387,6 +404,7 @@ U.Enemy.prototype.update = function (dt, w, g) {
   if (this.stun > 0) this.stun -= dt;
   if (this.cd > 0) this.cd -= dt;
   if (this.alert > 0) this.alert -= dt;
+  if (this.voiceCd > 0) this.voiceCd -= dt;
 
   if (this.dead) {
     this.vx *= .88; this.vy += U.GRAV * dt; w.move(this, dt);
@@ -435,8 +453,8 @@ U.Enemy.prototype.update = function (dt, w, g) {
   if (this.state === 'atk1' && !this.attacked && this.t > d.wind) {
     this.attacked = true;
     g.hits.push(new U.Hit({
-      x: this.face > 0 ? this.x + this.w : this.x - d.reach,
-      y: this.y + 4, w: d.reach, h: 20,
+      x: this.face > 0 ? this.x + this.w : this.x - d.reach * U.S,
+      y: this.y + 4, w: d.reach * U.S, h: 20 * U.S,
       dmg: d.dmg, kb: 120, dir: this.face, owner: 'enemy', life: .10
     }));
     U.audio.sfx('slash1');
@@ -503,7 +521,7 @@ U.Enemy.prototype.animate = function (dt) {
 };
 
 U.Enemy.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.CELL / 2 - cx, y = this.y + this.h - U.CELL + 3 - cy;
+  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
   if (this.state === 'atk1' && !this.attacked) {   // 공격 예고 — 붉은 깜빡임
     ctx.save(); ctx.globalAlpha = .4 + Math.sin(this.t * 40) * .3;
     ctx.fillStyle = '#ff5060';
@@ -511,11 +529,11 @@ U.Enemy.prototype.draw = function (ctx, cx, cy) {
   }
   this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
   if (!this.dead && this.hp < this.hpMax) {        // 체력바
-    var bw = 18, r = U.clamp(this.hp / this.hpMax, 0, 1);
+    var bw = 24, r = U.clamp(this.hp / this.hpMax, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,.6)';
-    ctx.fillRect(this.x - cx - 3, this.y - cy - 7, bw, 3);
+    ctx.fillRect(this.x - cx - 3, this.y - cy - 9, bw, 3);
     ctx.fillStyle = '#c04858';
-    ctx.fillRect(this.x - cx - 3, this.y - cy - 7, bw * r, 3);
+    ctx.fillRect(this.x - cx - 3, this.y - cy - 9, bw * r, 3);
   }
 };
 
