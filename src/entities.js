@@ -17,7 +17,7 @@ U.Hit = function (o) {
 U.Player = function (game, who) {
   this.g = game;
   this.setChar(who || 'uchi');
-  this.x = 80; this.y = 100; this.w = 12 * U.S; this.h = 26 * U.S;
+  this.x = 80; this.y = 100;
   this.vx = 0; this.vy = 0; this.face = 1;
   this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
   this.combo = 0; this.comboWin = 0; this.iframe = 0; this.stun = 0;
@@ -30,6 +30,12 @@ U.Player.prototype.setChar = function (who) {
   var s = U.CHARSTATS[who];
   this.spr = U.sprites[who];
   this.speed = s.speed; this.jumpV = s.jump;
+  // 캐릭터별 개별 확대 배율. 몸집이 바뀌어도 발바닥 위치는 유지한다
+  var foot = (this.y !== undefined && this.h !== undefined) ? this.y + this.h : null;
+  this.sc = s.scale || 1;
+  this.w = 12 * U.S * this.sc;
+  this.h = 26 * U.S * this.sc;
+  if (foot !== null) this.y = foot - this.h;
 };
 
 U.Player.prototype.hpMax = function () { return this.g.save.hpMax; };
@@ -290,16 +296,17 @@ U.Player.prototype.animate = function (dt) {
 };
 
 U.Player.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
+  var D = U.DRAW * this.sc;
+  var x = this.x + this.w / 2 - D / 2 - cx, y = this.y + this.h - D + 4 * U.S * this.sc - cy;
   var flick = this.iframe > 0 && Math.floor(this.iframe * 30) % 2 === 0;
   if (flick) ctx.globalAlpha = .45;
-  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
+  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, this.sc);
   // 마기 문양 오버레이 — 마기가 오를수록 진해진다
   if (this.who === 'uchi') {
     var m = this.g.save.magi;
     if (m > 8) {
       var al = U.clamp((m - 8) / 70, 0, 1);
-      U.sprites.uchi_magi.draw(ctx, x, y, this.state, this.frame, this.face < 0, al);
+      U.sprites.uchi_magi.draw(ctx, x, y, this.state, this.frame, this.face < 0, al, this.sc);
     }
   }
   ctx.globalAlpha = 1;

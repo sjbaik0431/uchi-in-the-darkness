@@ -54,6 +54,8 @@ U.Game.prototype.loadChapter = function (n) {
       this.pickups.push(new U.Pickup(s.type, s.x, s.y));
     else this.enemies.push(new U.Enemy(this, s.type, s.x, s.y));
   }
+  this.curZone = this.world.zoneAt(this.player.x);
+  this.zoneCard = 0;
   U.camera.x = this.player.x - U.W / 2; U.camera.y = this.player.y - U.H / 2;
   U.audio.play(st.bgm);
   U.audio.setMagi(this.save.magi);
@@ -305,6 +307,14 @@ U.Game.prototype.update = function (dt) {
     else this.nextChapter();
   }
 
+  // 구역 전환 - 새 지명에 들어서면 현판을 띄운다
+  var z = w.zoneAt(p.x + p.w / 2);
+  if (z !== this.curZone) {
+    this.curZone = z; this.zoneCard = 3.0;
+    U.audio.sfx('star');
+  }
+  if (this.zoneCard > 0) this.zoneCard -= dt;
+
   // 체크포인트 갱신
   if (p.onGround && !p.dead && p.x > this.checkpoint.x + 120)
     this.checkpoint = { x: p.x, y: p.y - 10 };
@@ -403,6 +413,7 @@ U.Game.prototype.draw = function (ctx) {
   var cx = Math.round(U.camera.x + U.camera.ox()), cy = Math.round(U.camera.y + U.camera.oy());
 
   w.drawBG(ctx, cx, cy, s.magi);
+  w.drawBack(ctx, cx, cy);      // 뒷벽 + 배경 소품
   w.draw(ctx, cx, cy);
 
   for (var i = 0; i < this.pickups.length; i++) this.pickups[i].draw(ctx, cx, cy);
@@ -413,6 +424,7 @@ U.Game.prototype.draw = function (ctx) {
   if (!this.player.dead || true) this.player.draw(ctx, cx, cy);
   for (i = 0; i < this.projectiles.length; i++) this.projectiles[i].draw(ctx, cx, cy);
   U.fx.draw(ctx, cx, cy);
+  w.drawFG(ctx, cx, cy);        // 플레이어 앞을 스쳐가는 전경
 
   // 경공 줄
   if (this.player.state === 'wire' && this.player.anchor) {
@@ -494,16 +506,43 @@ U.Game.prototype.drawHUD = function (ctx) {
     ctx.fillText(this.bossName + (b.phase > 1 ? '  · ' + b.phase + '단계' : ''), U.W / 2, U.H - 30);
   }
 
+  // 현재 지명 — 상시 표시 (좌하단)
+  if (this.curZone && this.curZone.name) {
+    ctx.textAlign = 'left'; ctx.font = '8px "Malgun Gothic"';
+    ctx.fillStyle = 'rgba(150,140,165,.55)';
+    ctx.fillText('▸ ' + this.curZone.name, 8, U.H - 10);
+  }
+
   // 챕터 타이틀 카드
   if (this.titleCard > 0) {
     var a = U.clamp(this.titleCard > 2.1 ? (2.6 - this.titleCard) / .5 : this.titleCard / .8, 0, 1);
     ctx.globalAlpha = a;
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(10,8,16,.6)'; ctx.fillRect(0, U.H / 2 - 26, U.W, 46);
+    ctx.fillStyle = 'rgba(10,8,16,.6)'; ctx.fillRect(0, U.H / 2 - 30, U.W, 56);
     ctx.fillStyle = '#e8dcc8'; ctx.font = '13px "Malgun Gothic"';
-    ctx.fillText(this.stage.title, U.W / 2, U.H / 2 - 6);
-    ctx.fillStyle = '#8a8298'; ctx.font = '8px "Malgun Gothic"';
-    ctx.fillText(this.stage.place, U.W / 2, U.H / 2 + 8);
+    ctx.fillText(this.stage.title, U.W / 2, U.H / 2 - 10);
+    ctx.fillStyle = '#a89ab0'; ctx.font = '9px "Malgun Gothic"';
+    ctx.fillText(this.curZone ? this.curZone.name : this.stage.place, U.W / 2, U.H / 2 + 5);
+    ctx.fillStyle = '#6a6478'; ctx.font = '8px "Malgun Gothic"';
+    ctx.fillText(this.curZone && this.curZone.sub ? this.curZone.sub : this.stage.place, U.W / 2, U.H / 2 + 18);
+    ctx.globalAlpha = 1;
+  }
+
+  // 구역 현판 — 새 지명에 들어설 때
+  if (this.zoneCard > 0 && this.curZone) {
+    var za = U.clamp(this.zoneCard > 2.5 ? (3.0 - this.zoneCard) / .5 : this.zoneCard / .9, 0, 1);
+    ctx.globalAlpha = za;
+    ctx.textAlign = 'center';
+    var bw = 168, bx = U.W / 2 - bw / 2, by = 44;
+    ctx.fillStyle = 'rgba(10,8,16,.72)'; ctx.fillRect(bx, by, bw, 30);
+    ctx.strokeStyle = 'rgba(200,180,140,.45)'; ctx.lineWidth = 1;
+    ctx.strokeRect(bx + .5, by + .5, bw - 1, 29);
+    ctx.fillStyle = 'rgba(200,180,140,.7)';
+    ctx.fillRect(bx + 8, by + 6, 2, 18); ctx.fillRect(bx + bw - 10, by + 6, 2, 18);
+    ctx.fillStyle = '#f0e4cc'; ctx.font = '11px "Malgun Gothic"';
+    ctx.fillText(this.curZone.name, U.W / 2, by + 15);
+    ctx.fillStyle = '#8a8298'; ctx.font = '7px "Malgun Gothic"';
+    ctx.fillText(this.curZone.sub || this.stage.place, U.W / 2, by + 25);
     ctx.globalAlpha = 1;
   }
 

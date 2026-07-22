@@ -6,8 +6,10 @@ window.U = U;
 
 // ───────────────────────────────────────────── 캐릭터 기본 능력치
 U.CHARSTATS = {
-  uchi:    { name: '우치',  speed: 150, jump: 340, desc: '근접 · 고화력 · 마기 소모' },
-  gildong: { name: '길동',  speed: 164, jump: 356, desc: '원거리 · 저화력 · 마기 없음' }
+  uchi:    { name: '우치',  speed: 150, jump: 340, scale: 1.0,
+             desc: '근접 · 고화력 · 마기 소모' },
+  gildong: { name: '길동',  speed: 164, jump: 356, scale: 1.3,
+             desc: '원거리 · 저화력 · 마기 없음' }   // 개별 확대 130%
 };
 
 // ───────────────────────────────────────────── 공격 데이터 (3연참)
@@ -64,26 +66,53 @@ U.ENH_COST = function (lv) {
 };
 
 // ───────────────────────────────────────────── 스테이지 (5챕터)
+/* zones: 한 스테이지 안에서 배경과 지명이 바뀌는 구역.
+   at = 스테이지 길이 대비 시작 지점(0~1). 플레이어가 넘어가면 지명 현판이 뜬다. */
 U.STAGES = [
-  { id: 0, title: '序 · 재(灰)', place: '한양 근교 · 불탄 마을', theme: 'ruin',
+  { id: 0, title: '序 · 재(灰)', place: '한양 근교', theme: 'ruin',
     seed: 1705, len: 96, enemies: ['sword'], enemyCount: 7, ore: 4, platforms: .4,
-    pits: false, spring: false, boss: null, bgm: 'ruin' },
+    pits: false, spring: false, boss: null, bgm: 'ruin',
+    zones: [
+      { at: 0,    theme: 'ruin',   name: '불탄 마을',      sub: '한양 근교' },
+      { at: .40,  theme: 'grass',  name: '재가 내린 들',   sub: '마을 밖 벌판' },
+      { at: .72,  theme: 'forest', name: '성 밖 솔숲',     sub: '북으로 가는 길' }
+    ] },
 
-  { id: 1, title: '一章 · 그림자 없는 자', place: '묘향산', theme: 'mountain',
+  { id: 1, title: '一章 · 그림자 없는 자', place: '묘향산', theme: 'forest',
     seed: 621, len: 168, enemies: ['sword', 'bow'], enemyCount: 15, ore: 7, platforms: .8,
-    boss: 'mooyoung', bgm: 'field' },
+    boss: 'mooyoung', bgm: 'field',
+    zones: [
+      { at: 0,    theme: 'forest',    name: '묘향산 초입',   sub: '솔숲' },
+      { at: .34,  theme: 'waterfall', name: '구룡폭(九龍瀑)', sub: '묘향산 서편' },
+      { at: .68,  theme: 'mountain',  name: '묘향산 상봉',   sub: '해발 천구백 척' }
+    ] },
 
-  { id: 2, title: '二章 · 압록의 밤', place: '의주 나루 · 압록강', theme: 'river',
+  { id: 2, title: '二章 · 압록의 밤', place: '의주', theme: 'grass',
     seed: 1708, len: 156, enemies: ['sword', 'bow', 'yomul'], enemyCount: 16, ore: 7, platforms: .9,
-    boss: 'shade', bgm: 'field' },
+    boss: 'shade', bgm: 'field',
+    zones: [
+      { at: 0,    theme: 'grass',     name: '의주 벌판',     sub: '평안도 북단' },
+      { at: .38,  theme: 'waterfall', name: '삭주 물목',     sub: '압록 지류' },
+      { at: .70,  theme: 'river',     name: '압록강 나루',   sub: '국경' }
+    ] },
 
-  { id: 3, title: '三章 · 방울 소리', place: '청 · 요동 마교 외단', theme: 'liaodong',
+  { id: 3, title: '三章 · 방울 소리', place: '청 · 요동', theme: 'forest',
     seed: 909, len: 176, enemies: ['sword_dark', 'bow', 'mage', 'yomul'], enemyCount: 17, ore: 9,
-    platforms: 1.0, boss: 'seolran', bgm: 'field' },
+    platforms: 1.0, boss: 'seolran', bgm: 'field',
+    zones: [
+      { at: 0,    theme: 'forest',   name: '자작나무 숲',   sub: '요동 변경' },
+      { at: .36,  theme: 'grass',    name: '요동 벌',       sub: '만주 벌판' },
+      { at: .70,  theme: 'liaodong', name: '마교 외단',     sub: '요동성 북문' }
+    ] },
 
-  { id: 4, title: '終章 · 벗', place: '마교 제단', theme: 'altar',
+  { id: 4, title: '終章 · 벗', place: '마교 제단', theme: 'mountain',
     seed: 1111, len: 104, enemies: ['sword_dark', 'mage'], enemyCount: 12, ore: 4,
-    platforms: .5, boss: 'suil', bgm: 'ruin' }
+    platforms: .5, boss: 'suil', bgm: 'ruin',
+    zones: [
+      { at: 0,   theme: 'mountain', name: '제단 오르는 길', sub: '흑산(黑山)' },
+      { at: .42, theme: 'waterfall', name: '혈폭(血瀑)',    sub: '붉게 언 폭포' },
+      { at: .74, theme: 'altar',    name: '마교 제단',      sub: '교주가 기다린다' }
+    ] }
 ];
 
 // ───────────────────────────────────────────── 보스

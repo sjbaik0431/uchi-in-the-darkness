@@ -124,34 +124,86 @@ U.audio = {
     o.start(t); o.stop(t + dur);
   },
 
-  /* 비명 — 성대(톱니파) + 포먼트(밴드패스 2개) + 거친 숨(노이즈)
-     타격이 들어갔을 때 적이 내지르는 소리. 음높이를 매번 흔들어 반복 피로를 줄인다. */
-  voice: function (t, f0, f1, dur, gain, rasp) {
+  /* 비명 — 성대(톱니파) + 포먼트(밴드패스 3개) + 거친 숨(노이즈)
+     v.break 가 있으면 음이 중간에 갈라진다(목이 꺾이는 소리). */
+  voice: function (t, v) {
     if (!this.ready || this.muted) return;
-    var c = this.ctx;
+    var c = this.ctx, dur = v.dur, gain = v.gain;
     var o = c.createOscillator(), g = c.createGain();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    o.type = v.wave || 'sawtooth';
+    o.frequency.setValueAtTime(v.f0, t);
+    if (v.brk) {                       // 갈라지는 비명
+      o.frequency.exponentialRampToValueAtTime(v.f0 * 1.35, t + dur * 0.18);
+      o.frequency.exponentialRampToValueAtTime(v.f0 * 0.55, t + dur * 0.34);
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, v.f1), t + dur);
+    } else {
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, v.f1), t + dur);
+    }
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(gain, t + 0.02);
+    g.gain.linearRampToValueAtTime(gain, t + (v.atk || 0.02));
     g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
-    // 목소리 떨림
-    var v = c.createOscillator(), vg = c.createGain();
-    v.frequency.value = 16 + Math.random() * 10; vg.gain.value = f0 * 0.05;
-    v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + dur);
+
+    var vib = c.createOscillator(), vg = c.createGain();   // 목소리 떨림
+    vib.frequency.value = (v.vib || 18) + Math.random() * 10;
+    vg.gain.value = v.f0 * (v.vibDepth || 0.05);
+    vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur);
 
     var mix = c.createGain();
-    [700, 1180, 2600].forEach(function (fq, i) {
+    var F = v.formants || [700, 1180, 2600], A = v.famp || [1, .65, .3];
+    F.forEach(function (fq, i) {
       var bp = c.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = fq * (0.9 + Math.random() * 0.2);
-      bp.Q.value = 6 - i * 1.5;
-      var fg = c.createGain(); fg.gain.value = [1, .65, .3][i];
+      bp.type = 'bandpass'; bp.frequency.value = fq * (0.92 + Math.random() * 0.16);
+      bp.Q.value = 7 - i * 1.6;
+      var fg = c.createGain(); fg.gain.value = A[i] || .3;
       o.connect(bp); bp.connect(fg); fg.connect(mix);
     });
     mix.connect(g); g.connect(this.sfxGain);
     o.start(t); o.stop(t + dur + .05);
-    if (rasp) this.noise(t, dur * .8, 1500, 1.2, gain * .45);
+    if (v.rasp) this.noise(t, dur * .8, v.raspHz || 1500, 1.2, gain * v.rasp);
+  },
+
+  /* 비명 변주 — 같은 소리가 반복되면 금방 질리므로 여러 종류를 섞어 쓴다.
+     R(a,b) 로 매번 음높이·길이를 흔든다. */
+  SCREAMS: {
+    // 남성/중성 — 잡몹·보스
+    m: [
+      { name: '날카로운 악!', f0: [330, 420], f1: .38, dur: [.24, .34], gain: .52,
+        formants: [780, 1300, 2900], famp: [1, .7, .38], rasp: .5, vib: 22 },
+      { name: '굵은 커억', f0: [150, 200], f1: .42, dur: [.34, .46], gain: .56,
+        formants: [520, 950, 2100], famp: [1, .55, .22], rasp: .62, raspHz: 900, vib: 12 },
+      { name: '갈라지는 끄악', f0: [240, 310], f1: .34, dur: [.30, .42], gain: .54,
+        formants: [680, 1450, 2700], famp: [1, .75, .42], rasp: .58, brk: true, vib: 26 },
+      { name: '짧은 윽', f0: [175, 225], f1: .55, dur: [.13, .19], gain: .46,
+        formants: [560, 1050, 2200], famp: [1, .5, .2], rasp: .35, vib: 10, atk: .012 }
+    ],
+    // 여성 — 설란
+    f: [
+      { name: '높은 비명', f0: [520, 640], f1: .42, dur: [.30, .40], gain: .50,
+        formants: [980, 1750, 3200], famp: [1, .8, .45], rasp: .38, vib: 24 },
+      { name: '흐느끼는 아…', f0: [400, 480], f1: .5, dur: [.38, .50], gain: .46,
+        formants: [860, 1550, 2900], famp: [1, .65, .3], rasp: .3, vib: 16, atk: .05 }
+    ],
+    // 단말마 — 길게 꺼진다
+    die: [
+      { name: '단말마', f0: [280, 360], f1: .22, dur: [.75, .95], gain: .58,
+        formants: [720, 1300, 2600], famp: [1, .7, .35], rasp: .6, brk: true, vib: 14 },
+      { name: '숨 끊김', f0: [200, 260], f1: .25, dur: [.60, .80], gain: .55,
+        formants: [560, 1050, 2300], famp: [1, .6, .28], rasp: .7, raspHz: 800, vib: 9 }
+    ]
+  },
+
+  scream: function (set) {
+    if (!this.ready || this.muted) return;
+    var list = this.SCREAMS[set] || this.SCREAMS.m;
+    var v = list[Math.floor(Math.random() * list.length)];
+    var R = function (a) { return a[0] + Math.random() * (a[1] - a[0]); };
+    var f0 = R(v.f0), dur = R(v.dur);
+    this.voice(this.ctx.currentTime, {
+      f0: f0, f1: f0 * v.f1, dur: dur, gain: v.gain, wave: v.wave,
+      formants: v.formants, famp: v.famp, rasp: v.rasp, raspHz: v.raspHz,
+      vib: v.vib, vibDepth: v.vibDepth, brk: v.brk, atk: v.atk
+    });
+    if (set === 'die') this.noise(this.ctx.currentTime + dur * .55, .5, 480, .8, .26);
   },
 
   // ─────────────────────────────── 효과음
@@ -197,15 +249,13 @@ U.audio = {
       case 'wire':   A.blip(t, 1800, 600, .16, 'triangle', .12); A.noise(t, .12, 2400, 2, .16); break;
       case 'ore':    A.blip(t, 1200, 1800, .10, 'triangle', .12); A.blip(t + .07, 1800, 2400, .12, 'triangle', .10); break;
       case 'bell':   A.blip(t, 2000, 1900, .5, 'sine', .14); A.blip(t + .02, 3000, 2850, .45, 'sine', .09); break;
-      // ── 비명 ──
-      case 'scream': var f = 210 + Math.random() * 190;
-                     A.voice(t, f, f * .45, .26 + Math.random() * .14, .30, true); break;
-      case 'scream_f': var ff = 380 + Math.random() * 200;
-                     A.voice(t, ff, ff * .5, .30 + Math.random() * .14, .28, true); break;
-      case 'scream_die': var fd = 240 + Math.random() * 140;
-                     A.voice(t, fd * 1.25, fd * .28, .85, .34, true);
-                     A.noise(t + .4, .5, 500, .8, .22); break;
-      case 'grunt':  A.voice(t, 150 + Math.random() * 50, 90, .20, .26, false); break;
+      // ── 비명 (SCREAMS 변주표에서 무작위 선택) ──
+      case 'scream':     A.scream('m'); break;
+      case 'scream_f':   A.scream('f'); break;
+      case 'scream_die': A.scream('die'); break;
+      case 'grunt':      A.voice(t, { f0: 155 + Math.random() * 55, f1: 95, dur: .20,
+                           gain: .38, formants: [520, 980, 2000], famp: [1, .5, .18],
+                           rasp: .3, vib: 9 }); break;
     }
   },
 

@@ -91,11 +91,11 @@ U.sprites = {};
 U.manifest = null;
 
 U.Sprite = function (img, anims) { this.img = img; this.anims = anims; };
-U.Sprite.prototype.draw = function (ctx, x, y, anim, frame, flip, alpha) {
+U.Sprite.prototype.draw = function (ctx, x, y, anim, frame, flip, alpha, scale) {
   var a = this.anims[anim] || this.anims.idle;
   if (!a) return;
   var f = Math.floor(frame) % a.frames;
-  var sx = f * U.CELL, sy = a.row * U.CELL, D = U.DRAW;
+  var sx = f * U.CELL, sy = a.row * U.CELL, D = U.DRAW * (scale || 1);
   ctx.save();
   if (alpha !== undefined) ctx.globalAlpha = alpha;
   if (flip) {
