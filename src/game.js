@@ -261,6 +261,10 @@ U.Game.prototype.update = function (dt) {
   var w = this.world, p = this.player;
 
   // 캐릭터 교체
+  if (U.input.hit('swap') && !p.dead && s.chapter < 1) {
+    this.say('', '', '길동은 아직 합류하지 않았다. (서장 이후 [Q] 로 교체)');
+    U.audio.sfx('cancel');
+  }
   if (U.input.hit('swap') && !p.dead && s.chapter >= 1) {
     s.who = s.who === 'uchi' ? 'gildong' : 'uchi';
     p.setChar(s.who);
@@ -697,7 +701,7 @@ U.TitleScene.prototype.draw = function (ctx) {
       U.W / 2, 158 + i * 20);
   }
   ctx.fillStyle = '#3a3448'; ctx.font = '8px "Malgun Gothic"';
-  ctx.fillText('← → 이동  ·  Space 점프  ·  J 공격  ·  K 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 26);
+  ctx.fillText('← → 이동  ·  Space 점프  ·  S 약공격  ·  A 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 26);
   ctx.fillText('Shift 경공  ·  Q 교체  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 14);
 };
 

@@ -37,10 +37,15 @@ U.RNG = function (seed) {
 // ───────────────────────────────────────────── 입력
 U.input = {
   down: {}, pressed: {}, released: {},
+  /* 이동은 방향키 전용.
+     A·S 를 공격에 배정했으므로 WASD 이동 별칭은 두지 않는다 (같은 키를 두 용도로 쓸 수 없다) */
   map: {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-    KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
-    Space: 'jump', KeyJ: 'atk', KeyK: 'heavy', KeyL: 'dash',
+    Space: 'jump',
+    KeyS: 'atk',        // 약공격
+    KeyA: 'heavy',      // 강공격
+    KeyL: 'dash',       // 회피
+    KeyJ: 'atk', KeyK: 'heavy',        // 예전 배치도 계속 통하게 남겨둔다
     KeyI: 'guard', ShiftLeft: 'wire', ShiftRight: 'wire',
     KeyQ: 'swap', KeyE: 'use', Tab: 'menu', Escape: 'menu',
     Enter: 'confirm', KeyF: 'magi'
@@ -48,9 +53,10 @@ U.input = {
   // e.code 를 제공하지 않는 입력 경로를 위한 e.key 폴백
   keymap: {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
-    a: 'left', d: 'right', w: 'up', s: 'down',
     ' ': 'jump', Spacebar: 'jump',
-    j: 'atk', k: 'heavy', l: 'dash', i: 'guard', Shift: 'wire',
+    s: 'atk', a: 'heavy', l: 'dash',
+    j: 'atk', k: 'heavy',
+    i: 'guard', Shift: 'wire',
     q: 'swap', e: 'use', Tab: 'menu', Escape: 'menu', Enter: 'confirm', f: 'magi'
   },
   act: function (e) {
