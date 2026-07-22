@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>우치 인 더 다크니스</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0810;overflow:hidden;
+    font-family:"Malgun Gothic","맑은 고딕",sans-serif;}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;
+    box-shadow:0 0 60px rgba(107,45,92,.35);}
+  #boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#8a7a90;letter-spacing:.3em;font-size:13px;background:#0a0810;z-index:9;}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" width="480" height="270"></canvas></div>
+<div id="boot">우치 인 더 다크니스 · 불러오는 중…</div>
+
+<!-- 클래식 스크립트(모듈 아님) — file:// 로 직접 열어도 동작한다 -->
+<!-- ?v= 는 캐시 무효화용. 코드를 고쳤는데 반영이 안 되면 숫자를 올린다 -->
+<script src="data/data.js?v=1"></script>
+<script src="src/engine.js?v=1"></script>
+<script src="src/audio.js?v=1"></script>
+<script src="src/world.js?v=1"></script>
+<script src="src/entities.js?v=1"></script>
+<script src="src/bosses.js?v=1"></script>
+<script src="src/game.js?v=1"></script>
+<script>U.boot();</script>
+</body>
+</html>

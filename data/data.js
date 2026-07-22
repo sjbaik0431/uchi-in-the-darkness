@@ -1,0 +1,203 @@
+/* 우치 인 더 다크니스 — 게임 데이터
+   밸런스·대사·스테이지 구성은 전부 이 파일에 모여 있다.
+   코드를 몰라도 여기 숫자와 문장만 고치면 게임이 바뀐다. */
+var U = window.U || {};
+window.U = U;
+
+// ───────────────────────────────────────────── 캐릭터 기본 능력치
+U.CHARSTATS = {
+  uchi:    { name: '우치',  speed: 134, jump: 305, desc: '근접 · 고화력 · 마기 소모' },
+  gildong: { name: '길동',  speed: 148, jump: 322, desc: '원거리 · 저화력 · 마기 없음' }
+};
+
+// ───────────────────────────────────────────── 공격 데이터 (3연참)
+U.ATK = {
+  uchi: [
+    { dur: .30, hit: .11, dmg: 9,  reach: 26, kb: 110, stun: .22 },
+    { dur: .30, hit: .11, dmg: 10, reach: 26, kb: 125, stun: .22 },
+    { dur: .48, hit: .22, dmg: 20, reach: 34, kb: 230, stun: .45, height: 40 }
+  ],
+  gildong: [
+    { dur: .34, hit: .14, dmg: 7,  reach: 0, kb: 60, stun: .16 },
+    { dur: .34, hit: .14, dmg: 7,  reach: 0, kb: 60, stun: .16 },
+    { dur: .46, hit: .18, dmg: 13, reach: 0, kb: 90, stun: .3 }
+  ]
+};
+
+// ───────────────────────────────────────────── 적
+U.ENEMY = {
+  sword:      { sprite: 'mob_sword',      hp: 34, dmg: 9,  speed: 64, sight: 165, range: 26,
+                cd: 1.4, wind: .34, dur: .62, reach: 24, exp: 12 },
+  sword_dark: { sprite: 'mob_sword_dark', hp: 54, dmg: 11, speed: 74, sight: 190, range: 28,
+                cd: 1.2, wind: .30, dur: .58, reach: 26, exp: 26, heavy: true },
+  bow:        { sprite: 'mob_bow',        hp: 24, dmg: 8,  speed: 58, sight: 215, range: 140,
+                cd: 2.0, wind: .40, dur: .82, reach: 0, exp: 14, ranged: true },
+  mage:       { sprite: 'mob_mage',       hp: 30, dmg: 9, speed: 46, sight: 225, range: 160,
+                cd: 2.4, wind: .50, dur: .95, reach: 0, exp: 20, ranged: true },
+  yomul:      { sprite: 'yomul',          hp: 18, dmg: 11, speed: 105, sight: 190, range: 0,
+                cd: 0, wind: 0, dur: 0, reach: 0, exp: 10, w: 14, h: 14 }
+};
+
+// ───────────────────────────────────────────── 28수 별자리 (구현 12개)
+U.STARS = [
+  { id: 'gak',  name: '각(角)', desc: '3연참 마지막 타 위력 +15%' },
+  { id: 'hang', name: '항(亢)', desc: '완벽 회피 직후 첫 타 +30%' },
+  { id: 'sim',  name: '심(心)', desc: '마기 상승량 -20%' },
+  { id: 'gi',   name: '기(箕)', desc: '경공 중 공격 가능' },
+  { id: 'gyu',  name: '규(奎)', desc: '패링 성공 시 체력 +4' },
+  { id: 'ru',   name: '루(婁)', desc: '최대 체력 +25' },
+  { id: 'wi',   name: '위(胃)', desc: '약초 회복량 +50%' },
+  { id: 'myo',  name: '묘(昴)', desc: '처치 시 마기 상승 없음' },
+  { id: 'pil',  name: '필(畢)', desc: '회피 무적 시간 +40%' },
+  { id: 'sam',  name: '삼(參)', desc: '공격력 +8%' },
+  { id: 'jin',  name: '진(軫)', desc: '강화 성공률 +10%' },
+  { id: 'heo',  name: '허(虛)', desc: '마기 해방 소모 -40%' }
+];
+U.hasStar = function (save, id) { return save.stars.indexOf(id) >= 0; };
+
+// ───────────────────────────────────────────── 강화 확률
+U.ENH_RATE = [1, 1, 1, .7, .7, .7, .4, .4, .4, .15];
+U.ENH_COST = function (lv) {
+  if (lv < 3) return { '철': 2 + lv };
+  if (lv < 6) return { '철': 3, '강철': 1 + (lv - 3) };
+  return { '강철': 2, '운철': 1 + (lv - 6) };
+};
+
+// ───────────────────────────────────────────── 스테이지 (5챕터)
+U.STAGES = [
+  { id: 0, title: '序 · 재(灰)', place: '한양 근교 · 불탄 마을', theme: 'ruin',
+    seed: 1705, len: 96, enemies: ['sword'], enemyCount: 7, ore: 4, platforms: .4,
+    pits: false, spring: false, boss: null, bgm: 'ruin' },
+
+  { id: 1, title: '一章 · 그림자 없는 자', place: '묘향산', theme: 'mountain',
+    seed: 621, len: 168, enemies: ['sword', 'bow'], enemyCount: 15, ore: 7, platforms: .8,
+    boss: 'mooyoung', bgm: 'field' },
+
+  { id: 2, title: '二章 · 압록의 밤', place: '의주 나루 · 압록강', theme: 'river',
+    seed: 1708, len: 156, enemies: ['sword', 'bow', 'yomul'], enemyCount: 16, ore: 7, platforms: .9,
+    boss: 'shade', bgm: 'field' },
+
+  { id: 3, title: '三章 · 방울 소리', place: '청 · 요동 마교 외단', theme: 'liaodong',
+    seed: 909, len: 176, enemies: ['sword_dark', 'bow', 'mage', 'yomul'], enemyCount: 17, ore: 9,
+    platforms: 1.0, boss: 'seolran', bgm: 'field' },
+
+  { id: 4, title: '終章 · 벗', place: '마교 제단', theme: 'altar',
+    seed: 1111, len: 104, enemies: ['sword_dark', 'mage'], enemyCount: 12, ore: 4,
+    platforms: .5, boss: 'suil', bgm: 'ruin' }
+];
+
+// ───────────────────────────────────────────── 보스
+U.BOSSES = {
+  mooyoung: { name: '최무영', sprite: 'mooyoung', hp: 290, w: 14, h: 28,
+    title: '崔無影 — 그림자 없는 자', bgm: 'boss1' },
+  shade:    { name: '수일의 잔영', sprite: 'suil', hp: 260, w: 13, h: 27,
+    title: '殘影 — 기억 속의 벗', bgm: 'boss2' },
+  seolran:  { name: '설란', sprite: 'seolran', hp: 470, w: 14, h: 28,
+    title: '雪蘭 — 방울 소리', bgm: 'boss2' },
+  suil:     { name: '김수일', sprite: 'suil', hp: 700, w: 14, h: 28,
+    title: '金守一 — 벗', bgm: 'boss3' }
+};
+
+// ───────────────────────────────────────────── 대사
+// speaker: 이름 / 초상화 키 / 텍스트
+U.DIALOGUE = {
+  intro: [
+    ['', '', '1705년 6월 21일. 사시(巳時).'],
+    ['', '', '마(魔)에 잠식된 검객이 한 여인을 잃었다.'],
+    ['', '', '그로부터 3년.'],
+    ['우치', 'uchi', '…아직도 이 냄새가 난다.'],
+    ['우치', 'uchi', '재와, 피와, 내 손의 냄새가.'],
+    ['', '', '[ ← → 이동  ·  Space 점프  ·  J 공격  ·  L 회피  ·  I 막기 ]']
+  ],
+  ch0_end: [
+    ['길동', 'gildong', '우치야! 살아 있었구나. 3년을 찾았다, 이 자식아.'],
+    ['우치', 'uchi', '…길동.'],
+    ['길동', 'gildong', '그 팔. 아직 번지고 있구나.'],
+    ['우치', 'uchi', '마교 본단이 요동에 있다더군. 거기 가면 답이 있을 거다.'],
+    ['길동', 'gildong', '혼자 갈 생각 마라. 나도 간다. …그리고 우치야,'],
+    ['길동', 'gildong', '힘이 급하다고 그거 쓰지 마라. 그거, 널 먹는다.'],
+    ['', '', '[ Q 캐릭터 교체  ·  Shift 경공  ·  F 마기 해방 ]']
+  ],
+  ch1_boss: [
+    ['최무영', 'mooyoung', '…….'],
+    ['길동', 'gildong', '말을 안 해? 갓 쓴 게 사람은 맞나?'],
+    ['최무영', 'mooyoung', '교주께서 부르신다. 산 채로도, 죽여서도 좋다 하셨다.'],
+    ['우치', 'uchi', '수일이가.'],
+    ['최무영', 'mooyoung', '…그 이름을 아직 부르는가.']
+  ],
+  ch1_end: [
+    ['최무영', 'mooyoung', '그림자는… 주인을 고르지 않는다…'],
+    ['우치', 'uchi', '알고 있다.'],
+    ['우치', 'uchi', '나도 내 그림자를 고른 적이 없으니까.']
+  ],
+  ch2_memory: [
+    ['', '', '— 회상 · 1705년 봄 —'],
+    ['장금', 'janggeum', '또 그 검을 닦고 있어요.'],
+    ['우치', 'uchi', '별이 흐려지면 검이 운다.'],
+    ['장금', 'janggeum', '그럼 스물여덟 개를 다 닦으면, 검이 웃나요?'],
+    ['우치', 'uchi', '…글쎄.'],
+    ['장금', 'janggeum', '나는 검이 웃는 건 관심 없어요. 당신이 웃는 게 보고 싶지.']
+  ],
+  ch2_boss: [
+    ['', '', '강 건너에서, 낯익은 그림자가 걸어온다.'],
+    ['수일의 잔영', 'suil', '우치야. 아직도 그 검을 들고 다니는구나.'],
+    ['우치', 'uchi', '…수일이 아니다. 너는.'],
+    ['수일의 잔영', 'suil', '아니지. 나는 네가 기억하는 수일이다.'],
+    ['수일의 잔영', 'suil', '네가 버리지 못한 쪽의.']
+  ],
+  ch2_end: [
+    ['우치', 'uchi', '…….'],
+    ['길동', 'gildong', '우치야. 저건 네 기억이지 수일이가 아니다.'],
+    ['길동', 'gildong', '진짜는 강 건너에 있어. 가자.']
+  ],
+  ch3_boss: [
+    ['설란', 'seolran', '어서 오세요. 멀리서 오셨네요.'],
+    ['설란', 'seolran', '이 부적, 낯익지 않나요?'],
+    ['우치', 'uchi', '…어디서 났나.'],
+    ['설란', 'seolran', '같은 유파랍니다. 당신의 여인도 이런 걸 썼겠지요.'],
+    ['설란', 'seolran', '그런데도 죽었잖아요. 부적이란, 참 무력하지요.'],
+    ['우치', 'uchi', '입을 닫아라.']
+  ],
+  ch3_end: [
+    ['설란', 'seolran', '아아… 방울이, 멎었네요…'],
+    ['설란', 'seolran', '교주님은… 당신을 기다리고 계셔요. 3년을… 내내…']
+  ],
+  ch4_boss: [
+    ['김수일', 'suil', '왔구나.'],
+    ['우치', 'uchi', '수일아.'],
+    ['김수일', 'suil', '그 얼굴 하지 마라. 나는 후회한 적 없다.'],
+    ['김수일', 'suil', '네 옆에 서면 나는 늘 그림자였어. 검은 내가 위였는데.'],
+    ['김수일', 'suil', '요력만은, 네가 가졌지.'],
+    ['우치', 'uchi', '그래서 장금이를 죽였나.'],
+    ['김수일', 'suil', '…네가 죽인 걸로 해라, 우치야.'],
+    ['김수일', 'suil', '그래야 네가 나보다 약해지지.']
+  ],
+  ch4_phase3: [
+    ['김수일', 'suil', '…어째서. 힘이, 벗겨진다…'],
+    ['우치', 'uchi', '빌린 것이었으니까.'],
+    ['우치', 'uchi', '수일아. 마지막은 네 검으로 와라.'],
+    ['김수일', 'suil', '……그래. 그러자.']
+  ],
+  ending: [
+    ['', '', '사인검의 별들이 하나씩 눈을 뜬다.'],
+    ['', '', '검신을 타고 흐르던 검은 것이, 재가 되어 흩어진다.'],
+    ['장금', 'janggeum', '오래 걸렸네요.'],
+    ['우치', 'uchi', '…미안하다.'],
+    ['장금', 'janggeum', '사과하러 온 거라면 돌아가요.'],
+    ['장금', 'janggeum', '살러 온 거라면, 이제 가도 좋고.'],
+    ['우치', 'uchi', '…간다.'],
+    ['', '', '새벽이 왔다.']
+  ]
+};
+
+// 에필로그 — 엔딩은 하나지만 마지막 문장만 최종 마기에 따라 달라진다
+U.EPILOGUE = [
+  { max: 30, text: '우치는 검을 짚고 산을 내려왔다.\n그 뒤로, 아무것도 따라오지 않았다.' },
+  { max: 65, text: '우치는 산을 내려왔다.\n왼팔의 문양은, 옅게 남았다.' },
+  { max: 101, text: '우치는 산을 내려왔다.\n이따금, 새벽에 눈이 붉어졌다.' }
+];
+
+// 챕터 진입 시 자동 재생할 대사 키
+U.CHAPTER_INTRO = ['intro', 'ch0_end', 'ch2_memory', null, null];
+U.BOSS_INTRO = [null, 'ch1_boss', 'ch2_boss', 'ch3_boss', 'ch4_boss'];
+U.CHAPTER_OUTRO = ['ch0_end', 'ch1_end', 'ch2_end', 'ch3_end', null];

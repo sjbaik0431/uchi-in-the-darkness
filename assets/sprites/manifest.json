@@ -1,0 +1,101 @@
+{
+  "cell": 48,
+  "cols": 8,
+  "anims": {
+    "idle": {
+      "row": 0,
+      "frames": 4
+    },
+    "walk": {
+      "row": 1,
+      "frames": 6
+    },
+    "run": {
+      "row": 2,
+      "frames": 6
+    },
+    "jump": {
+      "row": 3,
+      "frames": 2
+    },
+    "fall": {
+      "row": 4,
+      "frames": 2
+    },
+    "atk1": {
+      "row": 5,
+      "frames": 4
+    },
+    "atk2": {
+      "row": 6,
+      "frames": 4
+    },
+    "atk3": {
+      "row": 7,
+      "frames": 6
+    },
+    "dash": {
+      "row": 8,
+      "frames": 4
+    },
+    "guard": {
+      "row": 9,
+      "frames": 2
+    },
+    "hurt": {
+      "row": 10,
+      "frames": 2
+    },
+    "death": {
+      "row": 11,
+      "frames": 6
+    },
+    "wire": {
+      "row": 12,
+      "frames": 3
+    },
+    "cast": {
+      "row": 13,
+      "frames": 4
+    }
+  },
+  "chars": {
+    "uchi": {
+      "sheet": "uchi.png",
+      "magi": "uchi_magi.png"
+    },
+    "gildong": {
+      "sheet": "gildong.png"
+    },
+    "janggeum": {
+      "sheet": "janggeum.png"
+    },
+    "janggeum_spirit": {
+      "sheet": "janggeum_spirit.png"
+    },
+    "mooyoung": {
+      "sheet": "mooyoung.png"
+    },
+    "seolran": {
+      "sheet": "seolran.png"
+    },
+    "suil": {
+      "sheet": "suil.png"
+    },
+    "mob_sword": {
+      "sheet": "mob_sword.png"
+    },
+    "mob_sword_dark": {
+      "sheet": "mob_sword_dark.png"
+    },
+    "mob_bow": {
+      "sheet": "mob_bow.png"
+    },
+    "mob_mage": {
+      "sheet": "mob_mage.png"
+    },
+    "yomul": {
+      "sheet": "yomul.png"
+    }
+  }
+}

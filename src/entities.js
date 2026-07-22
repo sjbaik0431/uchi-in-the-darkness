@@ -1,0 +1,577 @@
+/* 우치 인 더 다크니스 — 엔티티
+   플레이어(우치/길동) · 적 AI · 투사체 · 습득물 */
+
+U.GRAV = 900;
+U.MAXFALL = 520;
+
+// ───────────────────────────────────────────── 히트박스
+U.Hit = function (o) {
+  this.x = o.x; this.y = o.y; this.w = o.w; this.h = o.h;
+  this.dmg = o.dmg; this.kb = o.kb || 90; this.dir = o.dir;
+  this.owner = o.owner; this.life = o.life || 0.09;
+  this.magi = o.magi || 0; this.hits = []; this.pierce = o.pierce || 1;
+  this.stun = o.stun || 0.25;
+};
+
+// ───────────────────────────────────────────── 플레이어
+U.Player = function (game, who) {
+  this.g = game;
+  this.setChar(who || 'uchi');
+  this.x = 80; this.y = 100; this.w = 12; this.h = 26;
+  this.vx = 0; this.vy = 0; this.face = 1;
+  this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
+  this.combo = 0; this.comboWin = 0; this.iframe = 0; this.stun = 0;
+  this.dashCd = 0; this.parryWin = 0; this.wireT = 0; this.anchor = null;
+  this.attacked = false; this.coyote = 0; this.jumpBuf = 0; this.dead = false;
+};
+
+U.Player.prototype.setChar = function (who) {
+  this.who = who;
+  var s = U.CHARSTATS[who];
+  this.spr = U.sprites[who];
+  this.speed = s.speed; this.jumpV = s.jump;
+};
+
+U.Player.prototype.hpMax = function () { return this.g.save.hpMax; };
+
+/* 마기 단계: 0=청 1=자 2=홍 3=흑 */
+U.Player.prototype.magiTier = function () {
+  var m = this.g.save.magi;
+  return m >= 90 ? 3 : m >= 60 ? 2 : m >= 30 ? 1 : 0;
+};
+U.Player.prototype.dmgMul = function () {
+  return [1.0, 1.3, 1.6, 2.0][this.magiTier()] * (1 + this.g.save.lv * 0.03)
+    * (1 + this.g.save.enh * 0.06);
+};
+U.Player.prototype.addMagi = function (v) {
+  if (this.who === 'gildong' && v > 0) return;      // 길동은 마기를 쓰지 않는다
+  var s = this.g.save;
+  var prev = s.magi;
+  s.magi = U.clamp(s.magi + v * (1 - (U.hasStar(s, 'sim') && v > 0 ? .2 : 0)), 0, 100);
+  U.audio.setMagi(s.magi);
+  if (prev < 60 && s.magi >= 60) { U.audio.sfx('warn'); U.fx.text(this.x, this.y - 18, '마기 침식', '#c98ad8'); }
+  if (prev < 90 && s.magi >= 90) { U.audio.sfx('warn'); U.fx.bang('#6B2D5C', .2); }
+  if (s.magi >= 100 && !this.dead) this.berserk();
+};
+
+U.Player.prototype.berserk = function () {
+  // 마기 100% — 폭주. 사망과 동일하게 취급한다
+  this.die('마기 폭주');
+};
+
+U.Player.prototype.setState = function (s) {
+  if (this.state === s) return;
+  this.state = s; this.t = 0; this.frame = 0; this.ft = 0; this.attacked = false;
+};
+
+U.Player.prototype.hurt = function (dmg, dir) {
+  if (this.iframe > 0 || this.dead) return false;
+  // 패링 성공
+  if (this.state === 'guard' && this.parryWin > 0) {
+    U.audio.sfx('parry'); U.fx.bang('#dff', .07); U.fx.stop(.10);
+    U.camera.kick(3);
+    this.addMagi(-4);
+    U.fx.text(this.x + 6, this.y - 12, '패링!', '#bfe8ff');
+    this.g.onParry();
+    return 'parry';
+  }
+  if (this.state === 'guard') { dmg *= .35; U.audio.sfx('clang'); }
+  var s = this.g.save;
+  s.hp -= dmg;
+  this.addMagi(dmg * 0.12);   // 피격으로 오르는 마기 — 죽음의 악순환을 막기 위해 낮게 잡는다
+  this.iframe = .55; this.stun = .28;
+  this.vx = dir * 110; this.vy = -110;
+  this.setState('hurt');
+  U.audio.sfx('hurt'); U.camera.kick(4); U.fx.stop(.05);
+  U.fx.spawn(this.x + 6, this.y + 10, 8, { col: '#a03040', spd: 90, life: .35 });
+  if (s.hp <= 0) this.die('전투 불능');
+  return true;
+};
+
+U.Player.prototype.die = function (reason) {
+  if (this.dead) return;
+  this.dead = true; this.deadReason = reason;
+  this.setState('death'); this.vx = 0;
+  U.audio.sfx('die');
+  this.g.onDeath(reason);
+};
+
+U.Player.prototype.attack = function (heavy) {
+  var now = this.combo;
+  if (heavy) now = 2;
+  else now = (this.comboWin > 0) ? Math.min(2, this.combo + 1) : 0;
+  this.combo = now;
+  this.comboWin = 0.42;
+  this.setState('atk' + (now + 1));
+  this.atkIdx = now;
+  U.audio.sfx('slash' + (now + 1));
+  if (now === 2) { this.vx += this.face * 90; }
+  else this.vx += this.face * 40;
+};
+
+U.Player.prototype.spawnHit = function () {
+  var d = U.ATK[this.who][this.atkIdx];
+  if (this.who === 'gildong') {           // 길동 — 화살 발사
+    this.g.projectiles.push(new U.Arrow(this.x + 6 + this.face * 10, this.y + 9,
+      this.face * 300, 0, d.dmg * this.dmgMul(), 'player'));
+    U.audio.sfx('bow');
+    return;
+  }
+  var reach = d.reach;
+  this.g.hits.push(new U.Hit({
+    // 판정 높이를 넉넉히 잡는다 — 한 단 높거나 낮은 적도 벨 수 있어야 답답하지 않다
+    x: this.face > 0 ? this.x + this.w - 2 : this.x + 2 - reach,
+    y: this.y - 6, w: reach, h: d.height || 34,
+    dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
+    life: .10, stun: d.stun, pierce: 99
+  }));
+  U.fx.slash(this.x + 6 + this.face * 14, this.y + 12, this.face,
+    this.magiTier() >= 2 ? 'rgba(200,120,220,.95)' : 'rgba(230,240,255,.9)');
+};
+
+U.Player.prototype.magiBurst = function () {
+  // 마기 해방 — 광역 강타. 강력하지만 마기가 크게 오른다
+  if (this.who !== 'uchi' || this.g.save.magi > 96) return;
+  this.setState('atk3'); this.atkIdx = 2; this.magiMove = true;
+  this.addMagi(14);
+  U.audio.sfx('magi'); U.camera.kick(6); U.fx.bang('#6B2D5C', .12);
+  this.g.hits.push(new U.Hit({
+    x: this.x - 40, y: this.y - 10, w: 92, h: 44,
+    dmg: 26 * this.dmgMul(), kb: 240, dir: this.face, owner: 'player',
+    life: .16, stun: .5, pierce: 99
+  }));
+  U.fx.spawn(this.x + 6, this.y + 12, 26, { col: '#6B2D5C', spd: 190, life: .55, grav: 40 });
+  U.fx.spawn(this.x + 6, this.y + 12, 12, { col: '#3FBFA0', spd: 150, life: .45, grav: 20 });
+};
+
+U.Player.prototype.update = function (dt, w) {
+  var In = U.input, s = this.g.save;
+
+  this.t += dt;
+  if (this.comboWin > 0) this.comboWin -= dt; else this.combo = 0;
+  if (this.iframe > 0) this.iframe -= dt;
+  if (this.stun > 0) this.stun -= dt;
+  if (this.dashCd > 0) this.dashCd -= dt;
+  if (this.parryWin > 0) this.parryWin -= dt;
+  if (this.coyote > 0) this.coyote -= dt;
+  if (this.jumpBuf > 0) this.jumpBuf -= dt;
+
+  // 마기 흑단계 — 지속 피해
+  if (this.magiTier() === 3 && !this.dead) {
+    this.magiDot = (this.magiDot || 0) + dt;
+    if (this.magiDot > 10) {
+      this.magiDot = 0; s.hp -= 6; U.audio.sfx('heart');
+      U.fx.text(this.x + 6, this.y - 10, '-6', '#c060c0');
+      if (s.hp <= 0) this.die('마기 침식');
+    }
+  }
+
+  if (this.dead) { this.animate(dt); this.vx *= 0.86; w.move(this, dt); this.vy += U.GRAV * dt; return; }
+
+  var ctrl = this.stun <= 0 && !this.state.startsWith('atk') && this.state !== 'dash' && this.state !== 'wire';
+
+  // ── 경공 (와이어)
+  if (this.state === 'wire') {
+    this.wireT -= dt;
+    var a = this.anchor;
+    var dx = (a.x) - (this.x + this.w / 2), dy = (a.y + 14) - (this.y + this.h / 2);
+    var d = Math.hypot(dx, dy) || 1;
+    this.vx = dx / d * 400; this.vy = dy / d * 400;
+    if (d < 16 || this.wireT <= 0) {
+      this.state = 'fall'; this.anchor = null;
+      this.vy = -180; this.vx = this.face * 130;
+    }
+    w.move(this, dt);
+    this.animate(dt);
+    if (In.hit('atk')) { this.setState('atk3'); this.atkIdx = 2; U.audio.sfx('slash3'); }
+    return;
+  }
+
+  if (ctrl) {
+    var ax = (In.held('right') ? 1 : 0) - (In.held('left') ? 1 : 0);
+    if (ax !== 0) { this.face = ax; }
+    var target = ax * this.speed;
+    this.vx = U.lerp(this.vx, target, (this.onGround ? 14 : 7) * dt);
+
+    if (In.hit('jump')) this.jumpBuf = .12;
+    if (this.jumpBuf > 0 && (this.onGround || this.coyote > 0)) {
+      this.vy = -this.jumpV; this.jumpBuf = 0; this.coyote = 0;
+      U.audio.sfx('jump');
+      U.fx.spawn(this.x + 6, this.y + this.h, 5, { col: '#8a7a6a', spd: 50, life: .25 });
+    }
+    if (!In.held('jump') && this.vy < -90) this.vy = -90;   // 가변 점프 높이
+
+    if (In.hit('dash') && this.dashCd <= 0) {
+      this.setState('dash'); this.dashCd = .55; this.iframe = .16;
+      this.vx = this.face * 330; this.vy = 0;
+      U.audio.sfx('dash');
+      U.fx.spawn(this.x + 6, this.y + 16, 8, { col: '#b0a0c0', spd: 70, life: .3, grav: 30 });
+    } else if (In.hit('atk')) { this.attack(false); this.spawnHitPending = true; }
+    else if (In.hit('heavy')) { this.attack(true); this.spawnHitPending = true; }
+    else if (In.hit('magi')) { this.magiBurst(); }
+    else if (In.hit('wire')) {
+      var an = w.nearestAnchor(this.x + this.w / 2, this.y, this.face);
+      if (an) {
+        this.anchor = an; this.setState('wire'); this.wireT = .8;
+        U.audio.sfx('wire');
+      }
+    } else if (In.held('guard')) {
+      if (this.state !== 'guard') this.parryWin = .16;
+      this.setState('guard'); this.vx *= .4;
+    } else if (this.state === 'guard' && !In.held('guard')) {
+      this.setState('idle');
+    }
+  }
+
+  // 공격 상태 진행
+  if (this.state.startsWith('atk')) {
+    var ad = U.ATK[this.who][this.atkIdx];
+    this.vx *= 0.90;
+    if (!this.attacked && this.t >= ad.hit) { this.attacked = true; if (!this.magiMove) this.spawnHit(); }
+    if (this.t >= ad.dur) { this.magiMove = false; this.setState('idle'); }
+  }
+  if (this.state === 'dash') {
+    this.vx *= 0.93;
+    if (this.t > .22) this.setState('idle');
+  }
+  if (this.state === 'hurt' && this.t > .26) this.setState('idle');
+
+  // 중력
+  this.vy += U.GRAV * dt;
+  if (this.vy > U.MAXFALL) this.vy = U.MAXFALL;
+  var wasGround = this.onGround;
+  w.move(this, dt);
+  if (this.onGround) { this.coyote = .1; if (!wasGround && this.vy >= 0) U.audio.sfx('land'); }
+
+  // 낭떠러지 추락
+  if (this.fell) {
+    this.fell = false;
+    s.hp -= 12;                                  // 추락은 마기를 올리지 않는다
+    var sp = w.safeGround(this.safeX !== undefined ? this.safeX : this.x);
+    this.x = sp.x; this.y = sp.y - this.h - 24;
+    this.safeX = sp.x;
+    this.vy = 0; this.vx = 0; this.iframe = 1.0;
+    U.fx.text(this.x + 6, this.y - 10, '추락', '#d88');
+    if (s.hp <= 0) this.die('추락');
+  }
+  // 안전 지점은 앞뒤로 땅이 이어진 곳에서만 기록한다 (가장자리에 기록하면 되살아나자마자 또 떨어진다)
+  if (this.onGround && this.state.charAt(0) !== 'a') {
+    var stx = Math.floor((this.x + this.w / 2) / U.TILE);
+    if (w.hasGround && w.hasGround[stx - 1] && w.hasGround[stx] && w.hasGround[stx + 1] &&
+        Math.abs((this.y + this.h) - w.groundY(this.x + this.w / 2)) < 6) this.safeX = this.x;
+  }
+
+  // 상태 → 애니메이션
+  // 이번 프레임에 공격·회피·경공이 시작됐다면 이동 상태로 덮어쓰면 안 된다
+  var busy = this.state.charAt(0) === 'a' || this.state === 'dash' ||
+             this.state === 'wire' || this.state === 'hurt' || this.state === 'guard';
+  if (ctrl && !busy) {
+    if (!this.onGround) this.setState(this.vy < 0 ? 'jump' : 'fall');
+    else if (Math.abs(this.vx) > 130) this.setState('run');
+    else if (Math.abs(this.vx) > 12) this.setState('walk');
+    else this.setState('idle');
+  }
+  this.animate(dt);
+};
+
+U.Player.prototype.animate = function (dt) {
+  var speed = { idle: 6, walk: 10, run: 13, atk1: 16, atk2: 16, atk3: 13,
+    dash: 16, hurt: 8, death: 8, guard: 5, wire: 10, jump: 6, fall: 6 }[this.state] || 8;
+  this.ft += dt * speed;
+  var a = this.spr.anims[this.state] || this.spr.anims.idle;
+  if (this.state === 'death') this.frame = Math.min(a.frames - 1, this.ft);
+  else this.frame = this.ft % a.frames;
+};
+
+U.Player.prototype.draw = function (ctx, cx, cy) {
+  var x = this.x + this.w / 2 - U.CELL / 2 - cx, y = this.y + this.h - U.CELL + 3 - cy;
+  var flick = this.iframe > 0 && Math.floor(this.iframe * 30) % 2 === 0;
+  if (flick) ctx.globalAlpha = .45;
+  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
+  // 마기 문양 오버레이 — 마기가 오를수록 진해진다
+  if (this.who === 'uchi') {
+    var m = this.g.save.magi;
+    if (m > 8) {
+      var al = U.clamp((m - 8) / 70, 0, 1);
+      U.sprites.uchi_magi.draw(ctx, x, y, this.state, this.frame, this.face < 0, al);
+    }
+  }
+  ctx.globalAlpha = 1;
+};
+
+// ───────────────────────────────────────────── 투사체
+U.Arrow = function (x, y, vx, vy, dmg, owner, kind) {
+  this.x = x; this.y = y; this.w = 6; this.h = 3;
+  this.vx = vx; this.vy = vy; this.dmg = dmg; this.owner = owner;
+  this.life = 2.4; this.kind = kind || 'arrow'; this.dead = false;
+};
+U.Arrow.prototype.update = function (dt, w, g) {
+  this.life -= dt;
+  if (this.kind === 'arrow') this.vy += 240 * dt;
+  this.x += this.vx * dt; this.y += this.vy * dt;
+  if (this.life <= 0) this.dead = true;
+  if (w.solidAt(this.x, this.y)) {
+    this.dead = true;
+    U.fx.spawn(this.x, this.y, 4, { col: '#9a8a7a', spd: 60, life: .25 });
+  }
+  var box = { x: this.x - 3, y: this.y - 3, w: 8, h: 7 };
+  if (this.owner === 'player') {
+    for (var i = 0; i < g.enemies.length; i++) {
+      var e = g.enemies[i];
+      if (e.dead) continue;
+      if (U.aabb(box, e)) { e.hurt(this.dmg, U.sign(this.vx), .18); this.dead = true; break; }
+    }
+  } else {
+    if (!g.player.dead && U.aabb(box, g.player)) {
+      var r = g.player.hurt(this.dmg, U.sign(this.vx));
+      if (r) this.dead = true;
+    }
+  }
+};
+U.Arrow.prototype.draw = function (ctx, cx, cy) {
+  ctx.save();
+  if (this.kind === 'talis') {
+    ctx.fillStyle = '#e8dca8'; ctx.fillRect(this.x - cx - 3, this.y - cy - 4, 6, 8);
+    ctx.fillStyle = '#a03040'; ctx.fillRect(this.x - cx - 1, this.y - cy - 2, 2, 4);
+  } else if (this.kind === 'curse') {
+    ctx.fillStyle = '#6B2D5C';
+    ctx.beginPath(); ctx.arc(this.x - cx, this.y - cy, 4, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#3FBFA0';
+    ctx.beginPath(); ctx.arc(this.x - cx, this.y - cy, 1.6, 0, 6.3); ctx.fill();
+  } else {
+    ctx.strokeStyle = '#d8c8a8'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(this.x - cx - this.vx * .012, this.y - cy - this.vy * .012);
+    ctx.lineTo(this.x - cx, this.y - cy); ctx.stroke();
+  }
+  ctx.restore();
+};
+
+// ───────────────────────────────────────────── 적
+U.Enemy = function (g, type, x, y) {
+  this.g = g; this.type = type;
+  var d = U.ENEMY[type];
+  this.d = d;
+  this.spr = U.sprites[d.sprite];
+  this.x = x; this.y = y; this.w = d.w || 12; this.h = d.h || 26;
+  this.vx = 0; this.vy = 0; this.face = -1;
+  this.hp = d.hp * (1 + g.save.chapter * .12); this.hpMax = this.hp;
+  this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
+  this.cd = Math.random() * 1.2; this.stun = 0; this.dead = false;
+  this.homeX = x; this.alert = 0;
+};
+
+U.Enemy.prototype.hurt = function (dmg, dir, stun) {
+  if (this.dead) return;
+  this.hp -= dmg;
+  this.stun = stun || .25;
+  this.vx = dir * (this.d.heavy ? 40 : 120);
+  if (!this.d.heavy) this.vy = -60;
+  this.state = 'hurt'; this.t = 0; this.ft = 0;
+  this.alert = 6;
+  U.audio.sfx('hit'); U.fx.stop(.045); U.camera.kick(2);
+  U.fx.spawn(this.x + this.w / 2, this.y + 10, 7,
+    { col: '#c04858', spd: 110, life: .35, ang: dir > 0 ? 0 : Math.PI, spread: 2 });
+  U.fx.text(this.x + 6, this.y - 6, '' + Math.round(dmg), '#ffe0a0');
+  if (this.hp <= 0) this.kill();
+};
+
+U.Enemy.prototype.kill = function () {
+  this.dead = true; this.state = 'death'; this.t = 0; this.ft = 0;
+  U.audio.sfx('die');
+  U.fx.spawn(this.x + 6, this.y + 12, 14, { col: '#2a2030', spd: 120, life: .6, grav: 60 });
+  this.g.onKill(this);
+};
+
+U.Enemy.prototype.update = function (dt, w, g) {
+  this.t += dt;
+  if (this.stun > 0) this.stun -= dt;
+  if (this.cd > 0) this.cd -= dt;
+  if (this.alert > 0) this.alert -= dt;
+
+  if (this.dead) {
+    this.vx *= .88; this.vy += U.GRAV * dt; w.move(this, dt);
+    this.animate(dt);
+    if (this.t > 1.4) this.gone = true;
+    return;
+  }
+
+  var p = g.player, d = this.d;
+  var dx = (p.x + p.w / 2) - (this.x + this.w / 2);
+  var dist = Math.abs(dx), vdist = Math.abs(p.y - this.y);
+
+  if (this.type === 'yomul') return this.updateYomul(dt, w, g, dx, dist, vdist);
+
+  if (dist < d.sight && vdist < 70 && !p.dead) this.alert = 4;
+
+  if (this.stun <= 0 && this.state !== 'atk1' && this.state !== 'cast') {
+    if (this.alert > 0) {
+      this.face = U.sign(dx) || this.face;
+      if (dist > d.range) {
+        this.vx = U.lerp(this.vx, this.face * d.speed, 8 * dt);
+        this.state = 'walk';
+      } else {
+        this.vx = U.lerp(this.vx, 0, 12 * dt);
+        this.state = 'idle';
+        if (this.cd <= 0) {
+          this.cd = d.cd * (0.7 + Math.random() * .7);
+          this.state = d.ranged ? 'cast' : 'atk1';
+          this.t = 0; this.ft = 0; this.attacked = false;
+          if (d.ranged) U.audio.sfx(this.type === 'mage' ? 'talis' : 'bow');
+        }
+      }
+    } else {
+      // 순찰
+      if (Math.abs(this.x - this.homeX) > 44) this.face = U.sign(this.homeX - this.x);
+      if (Math.random() < .006) this.face *= -1;
+      this.vx = U.lerp(this.vx, this.face * d.speed * .35, 6 * dt);
+      this.state = 'walk';
+      if (Math.abs(this.vx) < 8) this.state = 'idle';
+    }
+  } else if (this.stun > 0) {
+    this.state = 'hurt'; this.vx *= .9;
+  }
+
+  // 공격 실행
+  if (this.state === 'atk1' && !this.attacked && this.t > d.wind) {
+    this.attacked = true;
+    g.hits.push(new U.Hit({
+      x: this.face > 0 ? this.x + this.w : this.x - d.reach,
+      y: this.y + 4, w: d.reach, h: 20,
+      dmg: d.dmg, kb: 120, dir: this.face, owner: 'enemy', life: .10
+    }));
+    U.audio.sfx('slash1');
+    U.fx.slash(this.x + 6 + this.face * 12, this.y + 12, this.face, 'rgba(255,180,180,.75)');
+  }
+  if (this.state === 'cast' && !this.attacked && this.t > d.wind) {
+    this.attacked = true;
+    var k = this.type === 'mage' ? 'curse' : 'arrow';
+    var sp = this.type === 'mage' ? 150 : 260;
+    var ang = Math.atan2((p.y + 10) - (this.y + 10), (p.x + 6) - (this.x + 6));
+    g.projectiles.push(new U.Arrow(this.x + 6 + this.face * 8, this.y + 10,
+      Math.cos(ang) * sp, this.type === 'mage' ? Math.sin(ang) * sp : -40,
+      d.dmg, 'enemy', k));
+  }
+  if ((this.state === 'atk1' || this.state === 'cast') && this.t > d.dur) this.state = 'idle';
+  if (this.state === 'hurt' && this.t > .3 && this.stun <= 0) this.state = 'idle';
+
+  this.vy += U.GRAV * dt;
+  // 절벽 앞에서 멈춘다
+  if (this.onGround && this.state === 'walk') {
+    var ahead = this.x + (this.face > 0 ? this.w + 6 : -6);
+    if (!w.solidAt(ahead, this.y + this.h + 4) && !w.platformAt(ahead, this.y + this.h + 4)) {
+      this.vx = 0; this.face *= -1;
+    }
+  }
+  w.move(this, dt);
+  if (this.fell) this.gone = true;      // 구덩이에 빠진 적은 제거
+  this.animate(dt);
+};
+
+U.Enemy.prototype.updateYomul = function (dt, w, g, dx, dist, vdist) {
+  // 요물 — 부유하며 돌진 자폭
+  var p = g.player;
+  if (dist < 190 && !p.dead) this.alert = 5;
+  if (this.alert > 0 && this.stun <= 0) {
+    var dy = (p.y + 8) - (this.y + 8);
+    var d = Math.hypot(dx, dy) || 1;
+    this.vx = U.lerp(this.vx, dx / d * this.d.speed, 3 * dt);
+    this.vy = U.lerp(this.vy, dy / d * this.d.speed, 3 * dt);
+    this.face = U.sign(dx) || this.face;
+    if (d < 20 && this.cd <= 0) {           // 자폭
+      this.cd = 99;
+      g.hits.push(new U.Hit({ x: this.x - 14, y: this.y - 14, w: 40, h: 40,
+        dmg: this.d.dmg, kb: 200, dir: U.sign(dx), owner: 'enemy', life: .12 }));
+      U.fx.spawn(this.x + 6, this.y + 6, 20, { col: '#3FBFA0', spd: 170, life: .5, grav: 0 });
+      U.fx.bang('#3FBFA0', .07);
+      U.audio.sfx('hit');
+      this.hp = 0; this.kill();
+      return;
+    }
+  } else {
+    this.vy = Math.sin(this.t * 2) * 22; this.vx *= .95;
+  }
+  this.x += this.vx * dt; this.y += this.vy * dt;
+  this.state = this.stun > 0 ? 'hurt' : 'idle';
+  this.animate(dt);
+};
+
+U.Enemy.prototype.animate = function (dt) {
+  var sp = { idle: 6, walk: 8, atk1: 12, cast: 8, hurt: 8, death: 8 }[this.state] || 8;
+  this.ft += dt * sp;
+  var a = this.spr.anims[this.state] || this.spr.anims.idle;
+  this.frame = this.state === 'death' ? Math.min(a.frames - 1, this.ft) : this.ft % a.frames;
+};
+
+U.Enemy.prototype.draw = function (ctx, cx, cy) {
+  var x = this.x + this.w / 2 - U.CELL / 2 - cx, y = this.y + this.h - U.CELL + 3 - cy;
+  if (this.state === 'atk1' && !this.attacked) {   // 공격 예고 — 붉은 깜빡임
+    ctx.save(); ctx.globalAlpha = .4 + Math.sin(this.t * 40) * .3;
+    ctx.fillStyle = '#ff5060';
+    ctx.fillRect(x + 20, y + 10, 8, 2); ctx.restore();
+  }
+  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
+  if (!this.dead && this.hp < this.hpMax) {        // 체력바
+    var bw = 18, r = U.clamp(this.hp / this.hpMax, 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillRect(this.x - cx - 3, this.y - cy - 7, bw, 3);
+    ctx.fillStyle = '#c04858';
+    ctx.fillRect(this.x - cx - 3, this.y - cy - 7, bw * r, 3);
+  }
+};
+
+// ───────────────────────────────────────────── 습득물
+U.Pickup = function (type, x, y) {
+  this.type = type; this.x = x; this.y = y; this.w = 12; this.h = 12;
+  this.t = Math.random() * 6; this.taken = false;
+};
+U.Pickup.prototype.update = function (dt, g) {
+  this.t += dt;
+  if (this.taken) return;
+  var p = g.player;
+  if (U.aabb({ x: this.x - 4, y: this.y - 6, w: 20, h: 24 }, p)) {
+    if (this.type === 'spring') {
+      if (g.save.magi > 0) {
+        g.save.magi = Math.max(0, g.save.magi - 22 * dt);
+        U.audio.setMagi(g.save.magi);
+        if (Math.random() < .2) U.fx.spawn(this.x + 6, this.y, 1, { col: '#bfe8ff', spd: 30, life: .6, grav: -20 });
+      }
+      return;
+    }
+    this.taken = true;
+    if (this.type === 'ore') {
+      var kinds = ['철', '강철', '운철'];
+      var k = g.save.chapter >= 3 ? U.pickRnd(kinds) : (Math.random() < .75 ? '철' : '강철');
+      g.save.ore[k] = (g.save.ore[k] || 0) + 1;
+      U.audio.sfx('ore'); U.fx.text(this.x + 6, this.y - 4, k + ' +1', '#a8d8f0');
+    } else if (this.type === 'herb') {
+      var heal = 30 * (g.save.magi >= 30 ? .75 : 1);
+      g.save.hp = Math.min(g.save.hpMax, g.save.hp + heal);
+      U.audio.sfx('ok'); U.fx.text(this.x + 6, this.y - 4, '+' + Math.round(heal), '#90e090');
+    }
+  }
+};
+U.Pickup.prototype.draw = function (ctx, cx, cy) {
+  if (this.taken) return;
+  var x = this.x - cx, y = this.y - cy + Math.sin(this.t * 2) * 2;
+  ctx.save();
+  if (this.type === 'ore') {
+    ctx.fillStyle = '#7a8a9a'; ctx.fillRect(x, y, 9, 8);
+    ctx.fillStyle = '#aebcc8'; ctx.fillRect(x + 1, y + 1, 4, 3);
+    ctx.fillStyle = '#4a5a6a'; ctx.fillRect(x, y + 6, 9, 2);
+  } else if (this.type === 'herb') {
+    ctx.fillStyle = '#3a7a4a'; ctx.fillRect(x + 3, y + 2, 2, 7);
+    ctx.fillStyle = '#7ad07a';
+    ctx.beginPath(); ctx.arc(x + 4, y + 2, 3.5, 0, 6.3); ctx.fill();
+  } else if (this.type === 'spring') {
+    var g2 = ctx.createRadialGradient(x + 8, y + 10, 2, x + 8, y + 10, 26);
+    g2.addColorStop(0, 'rgba(190,230,255,.55)'); g2.addColorStop(1, 'rgba(190,230,255,0)');
+    ctx.fillStyle = g2; ctx.fillRect(x - 20, y - 14, 56, 48);
+    ctx.fillStyle = 'rgba(160,210,240,.8)';
+    ctx.fillRect(x - 6, y + 12, 28, 4);
+    ctx.fillStyle = '#dff2ff'; ctx.font = '7px "Malgun Gothic"'; ctx.textAlign = 'center';
+    ctx.fillText('정화천', x + 8, y + 6);
+  }
+  ctx.restore();
+};
+
+U.pickRnd = function (a) { return a[Math.floor(Math.random() * a.length)]; };
