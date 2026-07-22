@@ -179,7 +179,8 @@ U.World.prototype.build = function () {
   for (x = 2; x < T; x += 2) {
     if (inPit(x)) continue;
     if (!r.chance(.34)) continue;
-    this.deco.push({ x: x * U.TILE + r.int(-6, 6), y: gh[x] * U.TILE, k: r.int(0, 2), s: r.range(.7, 1.35) });
+    this.deco.push({ x: x * U.TILE + r.int(-6, 6), y: gh[x] * U.TILE, k: r.int(0, 2),
+      s: r.range(.7, 1.35), z: r.range(0, 1), isDeco: true });
   }
   // ── 구역(zone) — 배경과 지명이 바뀌는 구간
   this.zones = [];
@@ -484,7 +485,7 @@ U.World.prototype.drawBack = function (ctx, cx, cy) {
     var bp = this.backProps[i];
     var sx = bp.x - cx * 0.62;
     if (sx < -70 || sx > U.W + 70) continue;
-    this.drawBackProp(ctx, sx, this.groundY(bp.x) - cy - 12, bp, this.themeAt(bp.x));
+    this.drawBackProp(ctx, sx, this.groundY(bp.x) - cy - U.DEPTH - 2, bp, this.themeAt(bp.x));
   }
   ctx.restore();
 
@@ -494,13 +495,52 @@ U.World.prototype.drawBack = function (ctx, cx, cy) {
   for (var x = x0; x <= x1; x++) {
     if (!this.hasGround[x]) continue;
     var th2 = this.themeAt(x * T);
-    var px = x * T - cx + 7, py = this.gh[x] * T - cy - 9;
+    var px = x * T - cx, py = this.gh[x] * T - cy - U.DEPTH;
     ctx.fillStyle = U.mixRGB(th2.ground, '#000000', .45);
     ctx.fillRect(px, py, T, U.H - py + 60);
     ctx.fillStyle = U.mixRGB(th2.top, '#000000', .5);
     ctx.fillRect(px, py, T, 4);
   }
   ctx.restore();
+};
+
+/* 바닥 띠 — 걸어 들어갈 수 있는 평면.
+   지표면(z=0, 화면 앞)에서 U.DEPTH 만큼 위로 물러난 곳이 z=1(안쪽 끝)이다.
+   단색 계단 5단으로 칠해 물러나는 면처럼 보이게 한다 (그라디언트는 열마다 새로 만들어야 해서 비싸다). */
+U.World.prototype.floorCols = function (th) {
+  if (!th._fc) {
+    th._fc = [];
+    for (var i = 0; i < 5; i++) {
+      var t = i / 4;
+      // 안쪽(i=0)은 어둡고 공기가 끼고, 앞쪽(i=4)은 달빛을 받아 밝다
+      th._fc.push(U.mixRGB(U.mixRGB(th.top, '#000000', .46),
+                           U.mixRGB(th.top, '#e8f0ff', .14), t));
+    }
+  }
+  return th._fc;
+};
+
+U.World.prototype.drawFloor = function (ctx, cx, cy) {
+  var T = U.TILE, D = U.DEPTH, step = D / 5;
+  var x0 = Math.max(0, Math.floor(cx / T) - 1), x1 = Math.min(this.tw - 1, Math.ceil((cx + U.W) / T));
+  for (var x = x0; x <= x1; x++) {
+    if (!this.hasGround[x]) continue;
+    var th = this.themeAt(x * T), cols = this.floorCols(th);
+    var px = x * T - cx, gy = this.gh[x] * T - cy, top = gy - D;
+
+    for (var i = 0; i < 5; i++) {
+      ctx.fillStyle = cols[i];
+      ctx.fillRect(px, top + i * step, T, step + 1);
+    }
+    // 단 경계 — 면이 물러나는 걸 눈에 보이게 하는 가로선
+    ctx.fillStyle = 'rgba(0,0,0,.16)';
+    for (i = 1; i < 5; i++) ctx.fillRect(px, top + i * step, T, 1);
+    // 안쪽 끝 — 공간의 뒷벽이 시작되는 선
+    ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fillRect(px, top, T, 2);
+    ctx.fillStyle = 'rgba(232,240,255,.10)'; ctx.fillRect(px, top + 2, T, 1);
+    // 세로 결 — 깊이 방향 질감
+    if ((x % 3) === 0) { ctx.fillStyle = 'rgba(0,0,0,.10)'; ctx.fillRect(px + 6, top + 3, 1, D - 4); }
+  }
 };
 
 U.World.prototype.drawBackProp = function (ctx, x, y, bp, th) {
@@ -575,12 +615,7 @@ U.World.prototype.draw = function (ctx, cx, cy) {
   var x0 = Math.max(0, Math.floor(cx / T) - 1), x1 = Math.min(this.tw - 1, Math.ceil((cx + U.W) / T));
   var y0 = Math.max(0, Math.floor(cy / T) - 1), y1 = Math.min(this.th - 1, Math.ceil((cy + U.H) / T));
 
-  // 장식 (지형 뒤)
-  for (var i = 0; i < this.deco.length; i++) {
-    var d = this.deco[i];
-    if (d.x < cx - 60 || d.x > cx + U.W + 60) continue;
-    this.drawDeco(ctx, d.x - cx, d.y - cy, d, this.themeAt(d.x));
-  }
+  // 장식은 game.js 의 깊이 정렬 목록에서 그린다 (나무 뒤로 지나갈 수 있어야 하므로)
 
   // 지형 — 윗면(빛) · 접합부(그늘) · 앞면 · 좌우 절단면으로 나눠 두께를 만든다
   for (var x = x0; x <= x1; x++) {
@@ -632,10 +667,12 @@ U.World.prototype.draw = function (ctx, cx, cy) {
   }
 };
 
-U.World.prototype.drawDeco = function (ctx, x, y, d, th) {
+U.World.prototype.drawDeco = function (ctx, x, y, d, th, zs) {
   th = th || this.theme;
-  var k = th.deco, s = d.s;
+  var k = th.deco, s = d.s * (zs === undefined ? 1 : zs);
   ctx.save();
+  // 안쪽일수록 옅게 — 공기가 끼어든다
+  if (zs !== undefined && zs < 1) ctx.globalAlpha = 0.55 + zs * 0.45;
   if (k === 'pine' || k === 'forest') {     // 소나무 / 자작나무
     var dense = k === 'forest';
     var body = dense ? ['#1b2d1c', '#162616', '#22381f'][d.k] : ['#22301f', '#1b2818', '#2a3a24'][d.k];

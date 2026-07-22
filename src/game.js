@@ -274,7 +274,7 @@ U.Game.prototype.update = function (dt) {
     U.audio.sfx('dash');
     U.fx.spawn(p.x + 6, p.y + 12, 10, { col: '#c0d0e0', spd: 110, life: .35 });
     // 교체 공격
-    this.hits.push(new U.Hit({ x: p.x - 27, y: p.y - 6, w: 72, h: 45, dmg: 12 * p.dmgMul(),
+    this.hits.push(new U.Hit({ z: p.z, ztol: .45, x: p.x - 27, y: p.y - 6, w: 72, h: 45, dmg: 12 * p.dmgMul(),
       kb: 150, dir: p.face, owner: 'player', life: .14, pierce: 99 }));
     U.fx.slash(p.x + p.w / 2, p.y + p.h * .45, p.face, 'rgba(200,225,255,.95)', 1.4);
     U.fx.text(p.x + 6, p.y - 14, U.CHARSTATS[s.who].name, '#dfe8ff');
@@ -339,7 +339,8 @@ U.Game.prototype.update = function (dt) {
   for (i = 0; i < this.pickups.length; i++) this.pickups[i].update(dt, this);
 
   this.resolveHits(dt);
-  U.camera.follow(p.x + p.w / 2, p.y + p.h / 2, { w: w.w, h: w.h }, dt);
+  // 카메라도 깊이를 따라간다 — 안쪽으로 들어가면 화면이 함께 올라간다
+  U.camera.follow(p.x + p.w / 2, p.y + p.h / 2 - p.z * U.DEPTH, { w: w.w, h: w.h }, dt);
 };
 
 U.Game.prototype.resolveHits = function (dt) {
@@ -351,7 +352,7 @@ U.Game.prototype.resolveHits = function (dt) {
       for (var j = 0; j < this.enemies.length; j++) {
         var e = this.enemies[j];
         if (e.dead || h.hits.indexOf(e) >= 0) continue;
-        if (!U.aabb(h, e)) continue;
+        if (!U.aabb(h, e) || !U.zHit(h, e, h.ztol)) continue;   // 같은 깊이대여야 닿는다
         h.hits.push(e);
         var dmg = h.dmg;
         if (this.parryBoost > 0) dmg *= 1.25;
@@ -360,7 +361,7 @@ U.Game.prototype.resolveHits = function (dt) {
         if (U.hasStar(this.save, 'sam')) dmg *= 1.08;
         e.hurt(dmg, h.dir, h.stun);
       }
-    } else if (!p.dead && h.hits.length === 0 && U.aabb(h, p)) {
+    } else if (!p.dead && h.hits.length === 0 && U.aabb(h, p) && U.zHit(h, p, h.ztol)) {
       var r = p.hurt(h.dmg * (0.6 + this.save.difficulty * 0.25), h.dir);
       if (r) h.hits.push(p);
       if (r === 'parry' && this.boss && U.dist(h, this.boss) < 70) this.boss.stun = .55;
@@ -414,15 +415,32 @@ U.Game.prototype.draw = function (ctx) {
 
   w.drawBG(ctx, cx, cy, s.magi);
   w.drawBack(ctx, cx, cy);      // 뒷벽 + 배경 소품
+  w.drawFloor(ctx, cx, cy);     // 걸어 들어가는 바닥 띠
   w.draw(ctx, cx, cy);
 
-  for (var i = 0; i < this.pickups.length; i++) this.pickups[i].draw(ctx, cx, cy);
+  /* 깊이 정렬 — 안쪽(z 큰 것)부터 그려야 앞에 선 쪽이 뒤를 가린다.
+     지형 장식도 같은 목록에 넣어야 나무 뒤로 지나갈 수 있다. */
+  var drawList = [];
+  for (var i = 0; i < this.pickups.length; i++) {
+    var pk = this.pickups[i];
+    if (pk.x > cx - 60 && pk.x < cx + U.W + 60) drawList.push(pk);
+  }
   for (i = 0; i < this.enemies.length; i++) {
     var e = this.enemies[i];
-    if (e.x > cx - 60 && e.x < cx + U.W + 60) e.draw(ctx, cx, cy);
+    if (e.x > cx - 60 && e.x < cx + U.W + 60) drawList.push(e);
   }
-  if (!this.player.dead || true) this.player.draw(ctx, cx, cy);
-  for (i = 0; i < this.projectiles.length; i++) this.projectiles[i].draw(ctx, cx, cy);
+  for (i = 0; i < this.projectiles.length; i++) drawList.push(this.projectiles[i]);
+  for (i = 0; i < w.deco.length; i++) {
+    var dk = w.deco[i];
+    if (dk.x > cx - 70 && dk.x < cx + U.W + 70) drawList.push(dk);
+  }
+  drawList.push(this.player);
+  drawList.sort(function (a, b) { return (b.z || 0) - (a.z || 0); });
+  for (i = 0; i < drawList.length; i++) {
+    var it = drawList[i];
+    if (it.isDeco) w.drawDeco(ctx, it.x - cx, it.y - cy - it.z * U.DEPTH, it, w.themeAt(it.x), U.zsc(it.z));
+    else it.draw(ctx, cx, cy);
+  }
   U.fx.draw(ctx, cx, cy);
   w.drawFG(ctx, cx, cy);        // 플레이어 앞을 스쳐가는 전경
 

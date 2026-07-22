@@ -13,6 +13,19 @@ U.STEP = 1 / 60;                   // 고정 타임스텝
 U.clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
 U.lerp = function (a, b, t) { return a + (b - a) * t; };
 U.sign = function (v) { return v < 0 ? -1 : v > 0 ? 1 : 0; };
+/* ── 깊이 축(z) ────────────────────────────────────────────────
+   바닥은 평면이 아니라 앞뒤로 걸어 들어갈 수 있는 '띠'다.
+   z = 0 (화면 앞, 크게·아래) ~ 1 (화면 안쪽, 작게·위)
+   화면상 위치는 y - z*DEPTH 로 밀어 올리고 크기는 ZSC 만큼 줄인다.  */
+U.DEPTH = 46;                       // 바닥 띠의 화면상 높이(px)
+U.ZSCALE = 0.18;                    // 안쪽 끝에서 줄어드는 비율
+U.zsc = function (z) { return 1 - (z || 0) * U.ZSCALE; };
+// 같은 깊이대에 있어야 공격이 닿는다
+U.ZTOL = 0.34;
+U.zHit = function (a, b, tol) {
+  return Math.abs((a.z || 0) - (b.z || 0)) <= (tol || U.ZTOL);
+};
+
 U.aabb = function (a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 };

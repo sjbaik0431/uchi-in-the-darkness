@@ -15,6 +15,7 @@ U.Boss = function (g, kind, x, y) {
   this.rng = new U.RNG(kind.length * 3733 + 7);
   this.isBoss = true;
   this.shadow = null;
+  this.z = 0.45;
 };
 
 U.Boss.prototype.hurt = function (dmg, dir) {
@@ -124,7 +125,7 @@ U.Boss.prototype.swing = function (reach, dmg, h, kb) {
   this.g.hits.push(new U.Hit({
     x: this.face > 0 ? this.x + this.w : this.x - reach,
     y: this.y + 2, w: reach, h: (h || 24) * U.S,
-    dmg: dmg, kb: kb || 150, dir: this.face, owner: 'enemy', life: .11
+    dmg: dmg, kb: kb || 150, dir: this.face, owner: 'enemy', life: .11, z: this.z, ztol: .42
   }));
   U.audio.sfx('slash2');
   U.fx.slash(this.x + this.w / 2 + this.face * 22, this.y + this.h * .45, this.face,
@@ -133,7 +134,7 @@ U.Boss.prototype.swing = function (reach, dmg, h, kb) {
 
 U.Boss.prototype.shoot = function (kind, ang, spd, dmg) {
   var a = new U.Arrow(this.x + 7, this.y + 12, Math.cos(ang) * spd, Math.sin(ang) * spd,
-    dmg, 'enemy', kind);
+    dmg, 'enemy', kind, this.z);
   if (kind === 'talis' && this.g.save.magi >= 50) a.homing = true;
   this.g.projectiles.push(a);
 };
@@ -153,6 +154,11 @@ U.Boss.prototype.update = function (dt, w, g) {
   var p = g.player;
   var dx = (p.x + 6) - (this.x + this.w / 2), dist = Math.abs(dx);
   var speedMul = this.kind === 'suil' ? [1, 1.0, 1.15, 0.9][this.phase] : 1;
+
+  // 깊이 추격 — 보스는 느리게 따라붙는다(깊이로 완전히 도망칠 수는 없되, 회피 여지는 남긴다)
+  var bdz = p.z - this.z;
+  if (!this.act && this.stun <= 0 && Math.abs(bdz) > 0.05)
+    this.z = U.clamp(this.z + U.sign(bdz) * 0.42 * speedMul * dt, 0, 1);
 
   if (!this.act && this.cd <= 0 && !g.dialogue) this.start(this.choose(dist, dx));
 
@@ -189,7 +195,7 @@ U.Boss.prototype.update = function (dt, w, g) {
           this.swingTick = (this.swingTick || 0) + dt;
           if (this.swingTick > .09) {
             this.swingTick = 0;
-            this.g.hits.push(new U.Hit({ x: this.x - 6, y: this.y, w: this.w + 12, h: this.h,
+            this.g.hits.push(new U.Hit({ z: this.z, ztol: .5, x: this.x - 6, y: this.y, w: this.w + 12, h: this.h,
               dmg: 10, kb: 170, dir: this.face, owner: 'enemy', life: .07 }));
           }
         } else this.vx *= .84;
@@ -239,7 +245,7 @@ U.Boss.prototype.update = function (dt, w, g) {
         if (at > .50 && !this.fired) {
           this.fired = 1;
           U.audio.sfx('bell'); U.camera.kick(4); U.fx.bang('#C9A227', .1);
-          this.g.hits.push(new U.Hit({ x: this.x - 58, y: this.y - 30, w: 130, h: 80,
+          this.g.hits.push(new U.Hit({ z: this.z, ztol: .99, x: this.x - 58, y: this.y - 30, w: 130, h: 80,
             dmg: 12, kb: 200, dir: U.sign(dx), owner: 'enemy', life: .14 }));
           U.fx.spawn(this.x + 7, this.y + 12, 24, { col: '#C9A227', spd: 200, life: .6, grav: 0 });
         }
@@ -303,7 +309,10 @@ U.Boss.prototype.animate = function (dt) {
 };
 
 U.Boss.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
+  if (!this.dead) U.drawShadow(ctx, this, cx, cy);
+  cy += this.z * U.DEPTH;
+  var zs = U.zsc(this.z), DD = U.DRAW * zs;
+  var x = this.x + this.w / 2 - DD / 2 - cx, y = this.y + this.h - DD + 4 * U.S * zs - cy;
   // 예비 동작 경고
   if (this.act && this.fired === 0 && this.actT > .1) {
     ctx.save(); ctx.globalAlpha = .35 + Math.sin(this.actT * 34) * .25;
@@ -311,7 +320,7 @@ U.Boss.prototype.draw = function (ctx, cx, cy) {
     ctx.fillRect(x + 14, y - 4, 20, 2); ctx.restore();
   }
   if (this.invuln > 0) { ctx.save(); ctx.globalAlpha = .5 + Math.sin(this.t * 40) * .3; }
-  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
+  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, zs);
   if (this.invuln > 0) ctx.restore();
   // 수일 2페이즈 — 마기 아우라
   if (this.kind === 'suil' && this.phase === 2) {
@@ -331,6 +340,7 @@ U.Shadow = function (g, owner, x, y) {
   this.hp = 45; this.hpMax = 45;
   this.state = 'idle'; this.t = 0; this.frame = 0; this.ft = 0;
   this.cd = .8; this.stun = 0; this.dead = false; this.isShadow = true;
+  this.z = owner ? owner.z : 0.45;
 };
 U.Shadow.prototype.hurt = function (dmg, dir, stun) {
   if (this.dead) return;
@@ -355,6 +365,8 @@ U.Shadow.prototype.update = function (dt, w, g) {
   var p = g.player, dx = (p.x + 6) - (this.x + 6), dist = Math.abs(dx);
   if (this.stun <= 0) {
     this.face = U.sign(dx) || this.face;
+    var sdz = p.z - this.z;
+    if (Math.abs(sdz) > 0.05) this.z = U.clamp(this.z + U.sign(sdz) * 0.5 * dt, 0, 1);
     if (dist > 30) { this.vx = U.lerp(this.vx, this.face * 130, 6 * dt); this.state = 'walk'; }
     else {
       this.vx *= .85;
@@ -366,7 +378,7 @@ U.Shadow.prototype.update = function (dt, w, g) {
   if (this.state === 'atk1' && !this.attacked && this.t > .28) {
     this.attacked = true;
     g.hits.push(new U.Hit({ x: this.face > 0 ? this.x + this.w : this.x - 26 * U.S,
-      y: this.y + 3, w: 26 * U.S, h: 22 * U.S, dmg: 8, kb: 130, dir: this.face, owner: 'enemy', life: .1 }));
+      y: this.y + 3, w: 26 * U.S, h: 22 * U.S, dmg: 8, kb: 130, dir: this.face, owner: 'enemy', life: .1, z: this.z }));
     U.audio.sfx('slash1');
   }
   if (this.state === 'atk1' && this.t > .6) this.state = 'idle';
@@ -377,11 +389,14 @@ U.Shadow.prototype.update = function (dt, w, g) {
 };
 U.Shadow.prototype.animate = U.Enemy.prototype.animate;
 U.Shadow.prototype.draw = function (ctx, cx, cy) {
-  var x = this.x + this.w / 2 - U.DRAW / 2 - cx, y = this.y + this.h - U.DRAW + 4 * U.S - cy;
+  U.drawShadow(ctx, this, cx, cy);
+  cy += this.z * U.DEPTH;
+  var zs = U.zsc(this.z), DD = U.DRAW * zs;
+  var x = this.x + this.w / 2 - DD / 2 - cx, y = this.y + this.h - DD + 4 * U.S * zs - cy;
   ctx.save();
   ctx.globalAlpha = .85;
   if (ctx.filter !== undefined) ctx.filter = 'brightness(0.2) saturate(0)';
-  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0);
+  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, zs);
   ctx.filter = 'none';
   ctx.restore();
   // 요녹 눈
