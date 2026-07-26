@@ -105,16 +105,29 @@ U.Player.prototype.die = function (reason) {
 };
 
 U.Player.prototype.attack = function (heavy) {
-  var now = this.combo;
-  if (heavy) now = 2;
-  else now = (this.comboWin > 0) ? Math.min(2, this.combo + 1) : 0;
+  var chain = U.ATK[this.who], last = chain.length - 1;
+  var now;
+  // 콤보 윈도우가 살아 있고 아직 피니셔가 아니면 다음 단계로, 아니면 처음(백스핀)으로
+  if (this.who === 'uchi') {
+    if (heavy) now = 1;                                    // 강공격(A) = 곧장 코크스크류 슬램
+    else now = (this.comboWin > 0 && this.combo < last) ? this.combo + 1 : 0;
+  } else {
+    now = heavy ? Math.min(last, 2) : ((this.comboWin > 0 && this.combo < last) ? this.combo + 1 : 0);
+  }
   this.combo = now;
-  this.comboWin = 0.42;
-  this.setState('atk' + (now + 1));
   this.atkIdx = now;
-  U.audio.sfx('slash' + (now + 1));
-  if (now === 2) { this.vx += this.face * 90; }
-  else this.vx += this.face * 40;
+  var d = chain[now];
+  this.thrustN = 0;
+  this.setState(d.anim || ('atk' + Math.min(3, now + 1)));
+  U.audio.sfx('slash' + Math.min(3, now + 1));
+
+  // 모션별 초기 이동 — 포즈 시트의 동선을 그대로 옮긴다
+  var m = d.motion;
+  if (m === 'slam') { this.vy = -(d.leap || 250); this.onGround = false; this.vx += this.face * 70; }
+  else if (m === 'kick') { this.vx = this.face * (d.lunge || 300); this.iframe = Math.max(this.iframe, .1); }
+  else if (m === 'backspin') { this.vx += this.face * 30; }
+  else if (m === 'thrust') { this.vx += this.face * 50; }
+  else { this.vx += this.face * (now === 2 ? 90 : 40); }   // 길동/기본
 };
 
 U.Player.prototype.spawnHit = function () {
@@ -129,18 +142,79 @@ U.Player.prototype.spawnHit = function () {
     return;
   }
   var reach = d.reach * U.S * 1.25;   // 확대 배율 + 판정 확장
+  var cxp = this.x + this.w / 2, cyp = this.y + this.h * .45;
+  var col = this.magiTier() >= 2 ? 'rgba(215,130,235,.95)' : 'rgba(235,245,255,.95)';
+  var m = d.motion;
+
+  if (m === 'backspin') {
+    // ① 백스핀 — 양옆을 한 번에 쓸어버리는 광역 판정
+    this.g.hits.push(new U.Hit({
+      x: this.x - reach, y: this.y - 12 * U.S, w: reach * 2 + this.w, h: (d.height || 44) * U.S,
+      dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
+      life: .16, stun: d.stun, pierce: 99, z: this.z, ztol: .5
+    }));
+    U.fx.slash(cxp, cyp, this.face, col, 1.35, { arc: 2.4, z: this.z });          // 대회전 트레일
+    U.fx.slash(cxp, cyp, -this.face, 'rgba(220,235,255,.8)', 1.15, { arc: 2.4, z: this.z });
+    U.fx.ring(cxp, cyp, { z: this.z, r0: 8, r1: 62, life: .4, col: 'rgba(235,245,255,.7)', lw: 3 });
+    U.camera.kick(3);
+    return;
+  }
+  if (m === 'slam') {
+    // ② 코크스크류 슬램 — 착지 광역 강타 + 붉은 지면 충격파
+    var fy = this.y + this.h;
+    this.g.hits.push(new U.Hit({
+      x: cxp - reach - 4, y: this.y - 6 * U.S, w: reach * 2 + 8, h: (d.height || 58) * U.S,
+      dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
+      life: .16, stun: d.stun, pierce: 99, z: this.z, ztol: .6
+    }));
+    U.fx.slash(cxp, cyp, this.face, this.magiTier() >= 2 ? col : 'rgba(255,245,235,.95)', 1.6, { arc: 1.1, z: this.z });
+    U.fx.shock(cxp, fy, this.z);       // 붉은 충격파 (레퍼런스의 붉은 폭발)
+    U.fx.bang('#ff6040', .1); U.fx.stop(.05); U.camera.kick(6);
+    U.audio.sfx('slash3');
+    return;
+  }
+  if (m === 'kick') {
+    // ③ 돌진 발차기 — 넉백 없는 스턴 (다음 찌르기를 보장)
+    this.g.hits.push(new U.Hit({
+      x: this.face > 0 ? this.x + this.w - 4 : this.x + 4 - reach, y: this.y + 4 * U.S,
+      w: reach, h: (d.height || 30) * U.S, dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face,
+      owner: 'player', life: .14, stun: d.stun, pierce: 99, z: this.z, ztol: .45
+    }));
+    U.fx.spawn(cxp + this.face * 16, cyp + 6, 7,
+      { col: '#fff0d0', spd: 160, life: .22, ang: this.face > 0 ? 0 : Math.PI, spread: .6, size: 2, z: this.z });
+    U.fx.streak(cxp + this.face * 14, cyp + 4, this.face, 30, 'rgba(255,240,210,.8)');
+    U.camera.kick(2); U.audio.sfx('slash2');
+    return;
+  }
+  // 기본 베기(길동 근접 등)
   this.g.hits.push(new U.Hit({
-    // 판정을 넉넉히 잡는다 — 한 단 높거나 낮은 적도 벨 수 있어야 답답하지 않다
     x: this.face > 0 ? this.x + this.w - 6 : this.x + 6 - reach,
     y: this.y - 10 * U.S, w: reach, h: (d.height || 34) * U.S,
     dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
-    life: .15, stun: d.stun, pierce: 99, z: this.z, ztol: .45   // 내 공격은 깊이 판정을 넉넉히
+    life: .15, stun: d.stun, pierce: 99, z: this.z, ztol: .45
   }));
-  var heavy = this.atkIdx === 2;
-  U.fx.slash(this.x + this.w / 2 + this.face * 20, this.y + this.h * .45, this.face,
-    this.magiTier() >= 2 ? 'rgba(215,130,235,.95)' : 'rgba(235,245,255,.95)',
-    heavy ? 1.55 : 1.05);
-  U.camera.kick(heavy ? 4 : 2);
+  U.fx.slash(cxp + this.face * 20, cyp, this.face, col, 1.05, { z: this.z });
+  U.camera.kick(2);
+};
+
+/* ④ 연속 찌르기 — jab 한 번. n=0..jabs-1, 마지막 타는 강넉백·강피해. */
+U.Player.prototype.spawnThrust = function (n, d) {
+  var final = (n === d.jabs - 1);
+  var reach = d.reach * U.S * 1.2;
+  var cyp = this.y + this.h * .42;
+  this.g.hits.push(new U.Hit({
+    x: this.face > 0 ? this.x + this.w - 6 : this.x + 6 - reach, y: cyp - 8 * U.S,
+    w: reach, h: 20 * U.S,
+    dmg: (final ? d.dmgFinal : d.dmg) * this.dmgMul(),
+    kb: final ? d.kbFinal : d.kb, dir: this.face, owner: 'player',
+    life: .10, stun: final ? .3 : d.stun, pierce: 99, z: this.z, ztol: .4
+  }));
+  var col = this.magiTier() >= 2 ? 'rgba(230,150,240,.95)' : 'rgba(255,255,255,.92)';
+  U.fx.streak(this.x + this.w / 2 + this.face * (10 + n * 6), cyp, this.face, 46 + n * 12, col);
+  this.vx += this.face * 70;           // 매 찌르기마다 전진 (레퍼런스의 돌진 찌르기)
+  U.camera.kick(final ? 4 : 1.5);
+  U.audio.sfx(final ? 'slash3' : 'slash1');
+  if (final) { U.fx.stop(.05); U.fx.slash(this.x + this.w / 2 + this.face * 22, cyp, this.face, col, 1.2, { z: this.z }); }
 };
 
 U.Player.prototype.magiBurst = function () {
@@ -162,7 +236,9 @@ U.Player.prototype.update = function (dt, w) {
   var In = U.input, s = this.g.save;
 
   this.t += dt;
-  if (this.comboWin > 0) this.comboWin -= dt; else this.combo = 0;
+  // 콤보 카운터는 공격 중에는 유지된다 (윈도우는 공격이 끝난 뒤부터 센다)
+  if (this.comboWin > 0) this.comboWin -= dt;
+  else if (!this.state.startsWith('atk')) this.combo = 0;
   if (this.iframe > 0) this.iframe -= dt;
   if (this.stun > 0) this.stun -= dt;
   if (this.dashCd > 0) this.dashCd -= dt;
@@ -246,12 +322,33 @@ U.Player.prototype.update = function (dt, w) {
     }
   }
 
-  // 공격 상태 진행
-  if (this.state.startsWith('atk')) {
+  // 공격 상태 진행 — 모션별로 판정 타이밍이 다르다
+  if (this.state.startsWith('atk') && this.atkIdx !== undefined) {
     var ad = U.ATK[this.who][this.atkIdx];
-    this.vx *= 0.90;
-    if (!this.attacked && this.t >= ad.hit) { this.attacked = true; if (!this.magiMove) this.spawnHit(); }
-    if (this.t >= ad.dur) { this.magiMove = false; this.setState('idle'); }
+    var m = ad.motion;
+    if (m === 'slam') {
+      // 코크스크류 슬램 — 공중에서 떨어지며, 착지하거나 하강 정점에 강타
+      this.vx *= 0.985;
+      if (!this.attacked && ((this.onGround && this.t > .12) || this.t >= ad.hit)) {
+        this.attacked = true;
+        if (!this.magiMove) this.spawnHit();
+      }
+    } else if (m === 'thrust') {
+      // 연속 찌르기 — jab 3회를 시간 간격으로 순차 발동
+      this.vx *= 0.86;
+      var gap = ad.jabGap || .12;
+      while (this.thrustN < ad.jabs && this.t >= ad.hit + this.thrustN * gap) {
+        if (!this.magiMove) this.spawnThrust(this.thrustN, ad);
+        this.thrustN++;
+      }
+    } else {
+      this.vx *= 0.90;
+      if (!this.attacked && this.t >= ad.hit) { this.attacked = true; if (!this.magiMove) this.spawnHit(); }
+    }
+    if (this.t >= ad.dur) {
+      this.magiMove = false; this.setState('idle');
+      this.comboWin = 0.45;              // 다음 콤보 입력 유예 — 공격이 끝난 뒤부터 센다
+    }
   }
   if (this.state === 'dash') {
     this.vx *= 0.93;

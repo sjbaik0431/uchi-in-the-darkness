@@ -178,22 +178,52 @@ U.fx = {
         : Math.random() * Math.PI * 2;
       var sp = (opt.spd || 60) * (0.4 + Math.random() * 0.9);
       this.list.push({
-        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (opt.lift || 0),
+        x: x, y: y, z: opt.z || 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (opt.lift || 0),
         life: opt.life || 0.4, max: opt.life || 0.4,
         col: opt.col || '#e8dca8', size: opt.size || 2, grav: opt.grav === undefined ? 240 : opt.grav
       });
     }
   },
-  slash: function (x, y, dir, col, size) {
-    size = size || 1;
+  /* 참격 궤적. opt.arc 로 휘두르는 각(1=기본 베기, 2.4=백스핀 대회전) 조절.
+     opt.z 로 깊이 정렬(안쪽일수록 화면 위로). 트레일 폭·지속을 5~6배로 과장한다. */
+  slash: function (x, y, dir, col, size, opt) {
+    size = size || 1; opt = opt || {};
+    var arc = opt.arc || 1;
     this.list.push({
-      slash: true, x: x, y: y, dir: dir, size: size,
-      life: .13 * size, max: .13 * size, col: col || 'rgba(230,240,255,.95)'
+      slash: true, x: x, y: y, dir: dir, size: size, arc: arc, z: opt.z || 0,
+      life: .13 * size * (arc > 1.5 ? 1.5 : 1),
+      max: .13 * size * (arc > 1.5 ? 1.5 : 1),
+      col: col || 'rgba(230,240,255,.95)'
     });
-    // 참격 궤적을 따라 흩어지는 불꽃
     this.spawn(x, y, Math.round(7 * size), {
       col: '#fdf6e0', spd: 190 * size, life: .28, grav: 60,
-      ang: dir > 0 ? 0 : Math.PI, spread: 1.9, size: 2
+      ang: dir > 0 ? 0 : Math.PI, spread: 1.9, size: 2, z: opt.z || 0
+    });
+  },
+  /* 임팩트 링 웨이브 — 버블처럼 팽창하며 사라지는 링. 스윙 정점·착지에 얹는다. */
+  ring: function (x, y, opt) {
+    opt = opt || {};
+    this.list.push({
+      ring: true, x: x, y: y, z: opt.z || 0,
+      r0: opt.r0 || 4, r1: opt.r1 || 42, flat: opt.flat === undefined ? 1 : opt.flat,
+      life: opt.life || .4, max: opt.life || .4,
+      col: opt.col || 'rgba(230,240,255,.8)', lw: opt.lw || 3
+    });
+  },
+  /* 붉은 지면 충격파 — 코크스크류 슬램 착지. 레퍼런스의 붉은 폭발 표시를 재현. */
+  shock: function (x, y, z) {
+    z = z || 0;
+    this.ring(x, y, { z: z, r0: 6, r1: 74, life: .45, col: 'rgba(255,90,70,.9)', lw: 4, flat: .42 });
+    this.ring(x, y, { z: z, r0: 4, r1: 54, life: .5, col: 'rgba(255,180,60,.85)', lw: 3, flat: .44 });
+    this.list.push({ shock: true, x: x, y: y, z: z, life: .34, max: .34, col: '#ff4030' });
+    this.spawn(x, y, 18, { col: '#c23020', spd: 240, life: .5, grav: 130, size: 2, z: z });
+    this.spawn(x, y, 10, { col: '#ffb040', spd: 190, life: .42, grav: 110, size: 2, z: z });
+  },
+  /* 스피드 라인 — 연속 찌르기의 날카로운 직선 잔상. */
+  streak: function (x, y, dir, len, col) {
+    this.list.push({
+      streak: true, x: x, y: y, z: 0, dir: dir, len: len || 44,
+      life: .16, max: .16, col: col || 'rgba(255,255,255,.9)'
     });
   },
   text: function (x, y, s, col) {
@@ -209,7 +239,7 @@ U.fx = {
       p.life -= dt;
       if (p.life <= 0) { this.list.splice(i, 1); continue; }
       if (p.txt) { p.y += p.vy * dt; p.vy *= 0.92; continue; }
-      if (p.slash) continue;
+      if (p.slash || p.ring || p.shock || p.streak) continue;   // 반지름·알파는 draw 에서 계산
       p.x += p.vx * dt; p.y += p.vy * dt;
       p.vy += p.grav * dt; p.vx *= 0.96;
     }
@@ -218,29 +248,51 @@ U.fx = {
   draw: function (ctx, cx, cy) {
     for (var i = 0; i < this.list.length; i++) {
       var p = this.list[i], t = p.life / p.max;
+      var cyz = cy + (p.z || 0) * U.DEPTH;          // 깊이 정렬 — 안쪽일수록 위로
+      var px = Math.round(p.x - cx), py = Math.round(p.y - cyz);
       ctx.save();
       ctx.globalAlpha = Math.min(1, t * 1.6);
       if (p.txt) {
         ctx.fillStyle = p.col; ctx.font = '8px "Malgun Gothic"'; ctx.textAlign = 'center';
-        ctx.fillText(p.txt, Math.round(p.x - cx), Math.round(p.y - cy));
+        ctx.fillText(p.txt, px, py);
       } else if (p.slash) {
-        // 참격 — 바깥 궤적 + 안쪽 흰 심지 2겹으로 그려 훨씬 강렬하게 보이게 한다
-        var S = p.size || 1;
-        var px = Math.round(p.x - cx), py = Math.round(p.y - cy);
+        // 참격 — 바깥 궤적 + 안쪽 흰 심지 2겹. arc>1 이면 대회전(백스핀)
+        var S = p.size || 1, arc = p.arc || 1;
         var r = (20 + (1 - t) * 18) * S;
-        var a0 = p.dir > 0 ? -1.15 : Math.PI + 1.15;
-        var a1 = p.dir > 0 ? 1.15 : Math.PI - 1.15;
+        var spread = 1.15 * arc;                     // 휘두르는 각
+        var a0 = p.dir > 0 ? -spread : Math.PI + spread;
+        var a1 = p.dir > 0 ? spread : Math.PI - spread;
         ctx.lineCap = 'round';
         ctx.globalAlpha = Math.min(.85, t * 1.3);
-        ctx.strokeStyle = p.col; ctx.lineWidth = (1.5 + 5 * t) * S;
+        ctx.strokeStyle = p.col; ctx.lineWidth = (1.5 + 6.5 * t) * S;   // 트레일 폭 과장
         ctx.beginPath(); ctx.arc(px, py, r, a0, a1, p.dir < 0); ctx.stroke();
         ctx.globalAlpha = Math.min(.95, t * 1.6);
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (0.6 + 1.6 * t) * S;
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (0.6 + 1.8 * t) * S;
         ctx.beginPath(); ctx.arc(px, py, r * 1.02, a0 * .78, a1 * .78, p.dir < 0); ctx.stroke();
+      } else if (p.ring) {
+        var rr = p.r0 + (p.r1 - p.r0) * (1 - t);      // 팽창
+        ctx.globalAlpha = Math.min(.8, t * 1.5);
+        ctx.strokeStyle = p.col; ctx.lineWidth = p.lw * (0.35 + t);
+        ctx.beginPath(); ctx.ellipse(px, py, rr, rr * p.flat, 0, 0, 6.3); ctx.stroke();
+      } else if (p.shock) {
+        var R = 20 + (1 - t) * 48;                     // 붉은 지면 폭발(별 모양)
+        ctx.globalAlpha = Math.min(.9, t * 1.5);
+        ctx.fillStyle = p.col;
+        ctx.beginPath();
+        for (var k = 0; k < 14; k++) {
+          var ang = k / 14 * 6.2832, rad = (k % 2) ? R : R * .48;
+          var xx = px + Math.cos(ang) * rad, yy = py + Math.sin(ang) * rad * .42;
+          if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+        }
+        ctx.closePath(); ctx.fill();
+      } else if (p.streak) {
+        ctx.globalAlpha = Math.min(.9, t * 1.6);
+        ctx.strokeStyle = p.col; ctx.lineCap = 'round'; ctx.lineWidth = 2 + 2.4 * t;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + p.dir * p.len, py); ctx.stroke();
       } else {
         ctx.fillStyle = p.col;
         var s = p.size * (0.4 + t);
-        ctx.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), s, s);
+        ctx.fillRect(px, py, s, s);
       }
       ctx.restore();
     }

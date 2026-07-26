@@ -13,11 +13,23 @@ U.CHARSTATS = {
 };
 
 // ───────────────────────────────────────────── 공격 데이터 (3연참)
+/* 우치 4연격 — STAFF #2 "WEAKENING CHARGE" 포즈 시트를 콤보 체인으로 옮긴 것.
+   motion 필드가 동작 종류를 정하고, 각 단계는 서로 다른 판정·이동·연출을 갖는다.
+   anim = 스프라이트 애니메이션 행(기존 atk1~3 재사용). */
 U.ATK = {
   uchi: [
-    { dur: .30, hit: .11, dmg: 9,  reach: 26, kb: 110, stun: .22 },
-    { dur: .30, hit: .11, dmg: 10, reach: 26, kb: 125, stun: .22 },
-    { dur: .48, hit: .22, dmg: 20, reach: 34, kb: 230, stun: .45, height: 40 }
+    // ① 휘돌려 백스핀 — 광역 오프너. 양옆을 한 번에 쓸어 다수 타격
+    { motion: 'backspin', anim: 'atk1', dur: .40, hit: .17, dmg: 11, reach: 34,
+      kb: 120, stun: .22, height: 46, aoe: true },
+    // ② 코크스크류 슬램 — 도약 후 수직 강타. 착지에 붉은 충격파 + 넉백
+    { motion: 'slam', anim: 'atk3', dur: .60, hit: .34, dmg: 21, reach: 40,
+      kb: 210, stun: .42, height: 58, aoe: true, leap: 250 },
+    // ③ 돌진 발차기 — 갭클로저. 낮은 피해, 넉백 없는 스턴으로 ④를 보장
+    { motion: 'kick', anim: 'atk2', dur: .32, hit: .11, dmg: 8, reach: 30,
+      kb: 0, stun: .4, height: 30, lunge: 300 },
+    // ④ 연속 찌르기 — 3단 피니셔. 직선 스피드라인, 마지막 타에 강넉백
+    { motion: 'thrust', anim: 'atk2', dur: .50, hit: .10, dmg: 7, reach: 48,
+      kb: 60, stun: .16, height: 22, jabs: 3, jabGap: .12, dmgFinal: 17, kbFinal: 240 }
   ],
   gildong: [
     { dur: .34, hit: .14, dmg: 7,  reach: 0, kb: 60, stun: .16 },
