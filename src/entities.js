@@ -25,6 +25,45 @@ U.Player = function (game, who) {
   this.dashCd = 0; this.parryWin = 0; this.wireT = 0; this.anchor = null;
   this.attacked = false; this.coyote = 0; this.jumpBuf = 0; this.dead = false;
   this.z = 0.40; this.zLand = 0.40;      // 깊이(0=앞, 1=안쪽)
+  this.healCd = 0;                       // 회복 스킬 쿨다운
+};
+
+/* 회복 스킬 [E] — 최대 체력 30% 즉시 회복.
+   대가: 우치는 몸을 아물리려 마기를 태운다(+14). 마기가 오를수록 타락 페널티가
+   커지므로 회복 남발이 곧 자멸이 되는 자기 제약 구조 — 이 게임의 마기 테마와 직결된다.
+   길동은 마기가 없는 대신 회복이 더뎌 쿨다운이 길다. */
+U.Player.prototype.HEAL_CD = { uchi: 22, gildong: 32 };
+U.Player.prototype.heal = function () {
+  if (this.dead) return;
+  var s = this.g.save;
+  if (this.healCd > 0) {
+    U.audio.sfx('cancel');
+    U.fx.text(this.x + 6, this.y - 14, '회복 준비 ' + Math.ceil(this.healCd) + '초', '#8ad0a0');
+    return;
+  }
+  if (s.hp >= s.hpMax) {
+    U.audio.sfx('cancel');
+    U.fx.text(this.x + 6, this.y - 14, '이미 가득', '#8ad0a0');
+    return;
+  }
+  // 마기가 이미 너무 높으면 회복이 폭주를 부른다 — 막는다
+  if (this.who === 'uchi' && s.magi > 82) {
+    U.audio.sfx('warn');
+    U.fx.text(this.x + 6, this.y - 14, '마기가 너무 높다', '#c98ad8');
+    return;
+  }
+  var amt = Math.round(s.hpMax * 0.30);
+  s.hp = Math.min(s.hpMax, s.hp + amt);
+  if (this.who === 'uchi') this.addMagi(14);         // 회복의 대가 — 마기 상승
+  this.healCd = this.HEAL_CD[this.who] || 24;
+  U.audio.sfx('purify');
+  U.fx.text(this.x + 6, this.y - 16, '+' + amt, '#7ef0b0');
+  // 회복 VFX — 몸을 감싸며 솟아오르는 청록 기운 + 링
+  var cx = this.x + this.w / 2, cy = this.y + this.h * .5;
+  U.fx.ring(cx, cy, { z: this.z, r0: 6, r1: 34, life: .5, col: 'rgba(120,240,180,.8)', lw: 3, flat: .9 });
+  U.fx.spawn(cx, this.y + this.h * .75, 16, { col: '#7ef0b0', spd: 70, life: .7, grav: -95, size: 2, z: this.z });
+  U.fx.spawn(cx, this.y + this.h * .75, 8, { col: '#d8fff0', spd: 42, life: .6, grav: -65, size: 1, z: this.z });
+  U.fx.bang('rgba(120,240,180,.5)', .07);
 };
 
 U.Player.prototype.setChar = function (who) {
@@ -83,7 +122,14 @@ U.Player.prototype.hurt = function (dmg, dir) {
     this.g.onParry();
     return 'parry';
   }
-  if (this.state === 'guard') { dmg *= .35; U.audio.sfx('clang'); }
+  if (this.state === 'guard') {
+    dmg *= .35; U.audio.sfx('clang');
+    // 가드 성공 피드백 — 스파크 + 작은 링 (막히는 게 눈에 보여야 한다)
+    var gx = this.x + this.w / 2 + dir * this.w * .5, gy = this.y + this.h * .5;
+    U.fx.spawn(gx, gy, 8, { col: '#cfe0ff', spd: 150, life: .2, ang: dir > 0 ? Math.PI : 0, spread: 1.3, size: 2, z: this.z });
+    U.fx.ring(gx, gy, { z: this.z, r0: 4, r1: 20, life: .22, col: 'rgba(200,225,255,.85)', lw: 2, flat: .9 });
+    U.camera.kick(1.5);
+  }
   var s = this.g.save;
   s.hp -= dmg;
   this.addMagi(dmg * 0.12);   // 피격으로 오르는 마기 — 죽음의 악순환을 막기 위해 낮게 잡는다
@@ -245,6 +291,7 @@ U.Player.prototype.update = function (dt, w) {
   if (this.parryWin > 0) this.parryWin -= dt;
   if (this.coyote > 0) this.coyote -= dt;
   if (this.jumpBuf > 0) this.jumpBuf -= dt;
+  if (this.healCd > 0) this.healCd -= dt;
 
   // 마기 흑단계 — 지속 피해
   if (this.magiTier() === 3 && !this.dead) {
@@ -308,6 +355,7 @@ U.Player.prototype.update = function (dt, w) {
     } else if (In.hit('atk')) { this.attack(false); this.spawnHitPending = true; }
     else if (In.hit('heavy')) { this.attack(true); this.spawnHitPending = true; }
     else if (In.hit('magi')) { this.magiBurst(); }
+    else if (In.hit('use')) { this.heal(); }          // [E] 회복 스킬
     else if (In.hit('wire')) {
       var an = w.nearestAnchor(this.x + this.w / 2, this.y, this.face);
       if (an) {

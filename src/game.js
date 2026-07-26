@@ -504,6 +504,23 @@ U.Game.prototype.drawHUD = function (ctx) {
   ctx.fillStyle = '#9a8fa8';
   ctx.fillText('마기 ' + Math.round(s.magi) + '%', 8, 31);
 
+  // 회복 스킬 [E] 쿨다운
+  var hcd = this.player.healCd || 0;
+  var hmax = (this.player.HEAL_CD && this.player.HEAL_CD[s.who]) || 24;
+  var hx = 74, hy = 25;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(hx, hy, 34, 7);
+  if (hcd > 0) {
+    ctx.fillStyle = 'rgba(110,190,150,.35)';
+    ctx.fillRect(hx, hy, 34 * (1 - hcd / hmax), 7);          // 차오르는 게이지
+    ctx.fillStyle = '#5c7a6a';
+  } else {
+    ctx.fillStyle = 'rgba(60,120,90,.55)'; ctx.fillRect(hx, hy, 34, 7);
+    ctx.fillStyle = '#8ff0bc';                                // 준비 완료 — 밝은 청록
+  }
+  ctx.textAlign = 'center';
+  ctx.fillText(hcd > 0 ? 'E ' + Math.ceil(hcd) : 'E 회복', hx + 17, hy + 6);
+  ctx.textAlign = 'left';
+
   // 캐릭터 · 무기
   ctx.textAlign = 'right';
   ctx.fillStyle = s.who === 'uchi' ? '#cfe0ff' : '#e8d8a8';
