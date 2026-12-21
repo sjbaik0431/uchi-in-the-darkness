@@ -29,7 +29,7 @@ U.INTRO_CUES = [
   [23.7, 'magi'], [24.4, 'slash3'], [25.1, 'slash2'], [25.8, 'slash3'], [26.6, 'magi'], [27.2, 'slash3'],
   [27.8, 'slash2'], [28.2, 'slash3'], [28.8, 'taiko'], [29.2, 'taiko'], [29.6, 'taiko'],
   [30.2, 'boom'], [31.6, 'boom'], [33.4, 'taiko'], [33.5, 'taiko'],
-  [33.55, 'boom'], [33.55, 'thunder'], [33.6, 'horn_hi'], [33.6, 'gong'], [34.5, 'purify']
+  [33.55, 'boom'], [33.55, 'thunder'], [33.6, 'horn_hi'], [33.6, 'gong'], [34.0, 'taiko'], [34.05, 'boom'], [34.4, 'taiko'], [34.45, 'boom'], [34.9, 'whoosh'], [35.0, 'slash3'], [35.5, 'sworddraw'], [35.55, 'whoosh'], [36.0, 'purify'], [37.5, 'thunder']
 ];
 
 U.IntroScene = function () {
@@ -334,35 +334,140 @@ U.IntroScene.prototype.sceneF = function (ctx, T) {
   if (T < 31.7) {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, U.W, U.H);
     var pu = Math.max(0, 1 - t * 2);
-    this.txt(ctx, '싸울 것인가', U.W / 2, 140, 34 + t * 3, '#ffffff', U.clamp(t * 4, 0, 1));
+    this.big(ctx, '싸울 것인가', U.W / 2 + (this.hash(Math.floor(t * 30)) - .5) * 3, 140, 38 + t * 4, { a: U.clamp(t * 5, 0, 1), sc: 1 + Math.max(0, .3 - t) * 2, ca: 4, cols: ['#ffffff', '#e8f0ff', '#9ab8ff', '#3858b0'], glow: 'rgba(120,170,255,.9)' });
     ctx.fillStyle = 'rgba(255,255,255,' + pu * .2 + ')'; ctx.fillRect(0, 0, U.W, U.H);
   } else if (T < 33.5) {
     var u = T - 31.7;
     ctx.fillStyle = '#16020a'; ctx.fillRect(0, 0, U.W, U.H);
     this.rays(ctx, U.W / 2, 135, 18, 360, 'rgba(255,30,70,' + (.06 + u * .08) + ')', u);
-    this.txt(ctx, '삼켜질 것인가', U.W / 2, 140, 34 + u * 4, '#ff3a5a', U.clamp(u * 4, 0, 1));
+    this.big(ctx, '삼켜질 것인가', U.W / 2 + (this.hash(Math.floor(u * 40)) - .5) * 5, 140, 38 + u * 5, { a: U.clamp(u * 5, 0, 1), sc: 1 + Math.max(0, .3 - u) * 2.5, ca: 6, cols: ['#ffd0d8', '#ff4a66', '#c01030', '#500010'], glow: 'rgba(255,20,60,1)', blur: 20 });
     if (u > 1.0) { ctx.fillStyle = 'rgba(0,0,0,' + (u - 1.0) * 1.1 + ')'; ctx.fillRect(0, 0, U.W, U.H); }
   } else {
-    var L = T - 33.5;                                      // 로고 폭발
-    this.sky(ctx, '#05020a', '#240a2c');
-    this.rays(ctx, U.W / 2, 128, 28, 420, 'rgba(255,120,60,' + (.22 * Math.max(.25, 1 - L * .25)) + ')', L * .25);
-    this.rays(ctx, U.W / 2, 128, 14, 420, 'rgba(180,60,220,.18)', -L * .2);
-    for (var i = 0; i < 40; i++) {                         // 사방으로 튀는 불티
-      var a = this.hash(i) * 6.2832, d = L * (60 + this.hash(i + 40) * 160);
-      ctx.fillStyle = 'rgba(255,' + Math.round(160 + this.hash(i) * 90) + ',90,' + Math.max(0, 1 - L * .4) + ')';
-      ctx.fillRect(U.W / 2 + Math.cos(a) * d, 128 + Math.sin(a) * d * .6, 2, 2);
-    }
-    ctx.strokeStyle = 'rgba(255,230,200,' + Math.max(0, 1 - L * 1.4) + ')'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(U.W / 2, 128, L * 260, 0, 6.3); ctx.stroke();
-    var sc = 1 + Math.max(0, .9 - L * 1.6) * 2.2;
-    ctx.save(); ctx.translate(U.W / 2, 128); ctx.scale(sc, sc); ctx.translate(-U.W / 2, -128);
-    this.txt(ctx, '우치 인 더 다크니스', U.W / 2, 134, 30, '#fff2dc', U.clamp(L * 6, 0, 1));
-    ctx.restore();
-    this.txt(ctx, 'UCHI  IN  THE  DARKNESS', U.W / 2, 156, 10, '#c8a0d8', L - .8);
-    this.txt(ctx, '— 1705년 6월 21일, 사시(巳時) —', U.W / 2, 176, 9, '#8a7a98', L - 1.4);
-    if (L > 3 && Math.floor(this.g * 2) % 2 === 0) this.txt(ctx, '[ Enter ]', U.W / 2, 226, 9, '#a898b0', 1);
-    if (L < .12) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, U.W, U.H); }
+    this.sceneTitle(ctx, T - 33.5);
   }
+};
+
+// 굵은 타이틀 글자 — 색수차 · 외곽선 · 불꽃 그라디언트 · 번쩍이는 빛줄기
+U.IntroScene.prototype.big = function (ctx, s, x, y, size, o) {
+  o = o || {};
+  var a = U.clamp(o.a === undefined ? 1 : o.a, 0, 1); if (a <= 0) return;
+  var sc = o.sc || 1, ca = o.ca || 0;
+  ctx.save();
+  ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(sc, sc * (o.sy || 1));
+  ctx.font = 'bold ' + size + 'px "Malgun Gothic", sans-serif'; ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  if (ca > .3) {                                         // 색수차
+    ctx.fillStyle = 'rgba(255,20,60,.7)'; ctx.fillText(s, -ca, 0);
+    ctx.fillStyle = 'rgba(40,200,255,.6)'; ctx.fillText(s, ca, 0);
+  }
+  ctx.shadowColor = o.glow || 'rgba(255,60,40,.9)'; ctx.shadowBlur = o.blur === undefined ? 14 : o.blur;
+  ctx.lineWidth = Math.max(2, size / 9); ctx.strokeStyle = '#2a0610'; ctx.strokeText(s, 0, 0);
+  ctx.shadowBlur = 0;
+  var g = ctx.createLinearGradient(0, -size * .85, 0, size * .1);
+  var c = o.cols || ['#fffbe8', '#ffc24a', '#e8302a', '#8a0c28'];
+  g.addColorStop(0, c[0]); g.addColorStop(.35, c[1]); g.addColorStop(.7, c[2]); g.addColorStop(1, c[3]);
+  ctx.fillStyle = g; ctx.fillText(s, 0, 0);
+  if (o.glint !== undefined) {                           // 칼날 빛줄기가 글자 위로 지나간다
+    var gx = o.glint, gl = ctx.createLinearGradient(gx - 26, -size, gx + 26, size * .2);
+    gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(.5, 'rgba(255,255,255,.95)');
+    gl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gl; ctx.fillText(s, 0, 0);
+  }
+  ctx.restore();
+};
+
+U.IntroScene.prototype.slashLine = function (ctx, x0, y0, x1, y1, k, w) {
+  if (k <= 0 || k >= 1) return;
+  var f = Math.min(1, k * 5), al = 1 - k;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,60,80,' + al * .7 + ')'; ctx.lineWidth = w * 3 * al + 1;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,' + al + ')'; ctx.lineWidth = w * al + .5;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f); ctx.stroke();
+  ctx.restore();
+};
+
+// 타이틀 — L 은 33.5초부터의 경과 시간
+U.IntroScene.prototype.sceneTitle = function (ctx, L) {
+  var W = U.W, cx = W / 2, g = this.g, i;
+  this.sky(ctx, '#05020a', '#2a0a30');
+  var pulse = .5 + .5 * Math.sin(g * 3);
+  // 거대한 魔 — 뒤에서 이글거린다
+  var ms = 1 + Math.max(0, .5 - L) * 3;
+  ctx.save(); ctx.translate(cx, 150); ctx.scale(ms, ms);
+  ctx.font = 'bold 210px "Malgun Gothic", serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(120,10,40,' + U.clamp(L * 2, 0, 1) * (.22 + .08 * pulse) + ')'; ctx.fillText('魔', 0, 70);
+  ctx.restore();
+  // 회전하는 광선 2겹
+  this.rays(ctx, cx, 120, 28, 440, 'rgba(255,110,50,' + (.2 * U.clamp(L * 2, 0, 1) * (.7 + .3 * pulse)) + ')', L * .22);
+  this.rays(ctx, cx, 120, 14, 440, 'rgba(170,60,230,.16)', -L * .18);
+  // 폭발 충격파 링
+  for (i = 0; i < 3; i++) {
+    var rk = L - i * .18; if (rk < 0 || rk > 1.4) continue;
+    ctx.strokeStyle = 'rgba(255,' + (200 - i * 50) + ',150,' + Math.max(0, 1 - rk / 1.4) + ')';
+    ctx.lineWidth = 5 - i; ctx.beginPath(); ctx.ellipse(cx, 120, rk * 300, rk * 170, 0, 0, 6.3); ctx.stroke();
+  }
+  // 사방으로 튀는 불티 (초반) + 계속 솟아오르는 불씨
+  for (i = 0; i < 70; i++) {
+    var a = this.hash(i) * 6.2832, d = Math.min(L, 2.2) * (50 + this.hash(i + 70) * 190);
+    var al2 = Math.max(0, 1 - L * .35);
+    if (al2 <= 0) break;
+    ctx.fillStyle = 'rgba(255,' + Math.round(150 + this.hash(i) * 100) + ',80,' + al2 + ')';
+    ctx.fillRect(cx + Math.cos(a) * d, 120 + Math.sin(a) * d * .62 + L * L * 8, 2, 2);
+  }
+  for (i = 0; i < 46; i++) {
+    var sp = 14 + this.hash(i + 200) * 34;
+    var ey = U.H - ((g * sp + this.hash(i + 300) * 400) % 300) + 20;
+    var ex = this.hash(i + 100) * W + Math.sin(g * 1.7 + i) * 9;
+    var ea = U.clamp((ey - 20) / 200, 0, 1) * U.clamp(L * 1.5, 0, 1);
+    ctx.fillStyle = 'rgba(255,' + (120 + (i % 5) * 28) + ',60,' + ea * .85 + ')';
+    ctx.fillRect(ex, ey, i % 3 ? 1 : 2, i % 3 ? 1 : 2);
+  }
+  // 칼질 3번 — 화면을 가른다
+  this.slashLine(ctx, -10, 40, W + 10, 200, (L - .45) / .4, 5);
+  this.slashLine(ctx, W + 10, 50, -10, 210, (L - .85) / .4, 5);
+  this.slashLine(ctx, -10, 190, W + 10, 70, (L - 1.45) / .4, 4);
+
+  // 우 · 치 — 내리꽂힌다
+  var hit = Math.max(0, .35 - Math.abs(L - .5)) , hit2 = Math.max(0, .35 - Math.abs(L - .9));
+  var k1 = U.clamp((L - .45) / .22, 0, 1), k2 = U.clamp((L - .85) / .22, 0, 1);
+  var ease = function (k) { return 1 + 3.2 * Math.pow(1 - k, 2); };
+  var breath = 1 + .012 * Math.sin(g * 2.4);
+  var ca1 = hit * 14, ca2 = hit2 * 14;
+  var glintX = -120 + ((L - 2.1) / .9) * (W + 240);
+  var gOn = L > 2.1 && L < 3.0;
+  this.big(ctx, '우', cx - 46, 128 - (1 - k1) * 70, 80, { a: k1 * 3, sc: ease(k1) * breath, ca: ca1 + 1.5, blur: 16 + 10 * pulse, glint: gOn ? glintX - (cx - 46) : undefined });
+  this.big(ctx, '치', cx + 46, 128 - (1 - k2) * 70, 80, { a: k2 * 3, sc: ease(k2) * breath, ca: ca2 + 1.5, blur: 16 + 10 * pulse, glint: gOn ? glintX - (cx + 46) : undefined });
+  // 충격 직후 지면 균열 빛
+  if (L > .5 && L < .9) { ctx.fillStyle = 'rgba(255,200,120,' + (.9 - L) * 1.2 + ')'; ctx.fillRect(cx - 100, 129, 200, 2); }
+
+  // 인 더 다크니스 — 한 글자씩 양옆에서 날아든다
+  var chars = ['인', ' ', '더', ' ', '다', '크', '니', '스'], sx = cx - 7 * 13;
+  var n = 0;
+  for (i = 0; i < chars.length; i++) {
+    if (chars[i] === ' ') { n += .6; continue; }
+    var ck = U.clamp((L - 1.5 - i * .07) / .25, 0, 1);
+    var from = (i % 2 ? 1 : -1) * 260 * Math.pow(1 - ck, 2);
+    var lx = sx + i * 26;
+    this.big(ctx, chars[i], lx + from, 170, 32, { a: ck * 3, ca: (1 - ck) * 8, blur: 9,
+      cols: ['#ffffff', '#ffd9a0', '#ff6a50', '#9c1838'],
+      glint: (L > 2.2 && L < 3.1) ? glintX - lx : undefined });
+  }
+  // 영문 · 연도
+  var ek = U.clamp((L - 2.3) / .6, 0, 1);
+  var en = 'UCHI  IN  THE  DARKNESS', sp2 = 10.5, ex0 = cx - (en.length - 1) * sp2 / 2;
+  for (i = 0; i < en.length; i++) {
+    var ci = U.clamp(ek * 1.6 - i / en.length * .6, 0, 1);
+    this.txt(ctx, en.charAt(i), ex0 + i * sp2, 190 + (1 - ci) * 8, 11, '#e0b8f0', ci);
+  }
+  // 칼날 한 줄이 글자 아래를 훑고 지나간다
+  var lk = U.clamp((L - 2.2) / .5, 0, 1);
+  if (lk > 0) { ctx.fillStyle = 'rgba(255,230,200,' + (.9 - lk * .5) + ')'; ctx.fillRect(cx - 130 * lk, 177, 260 * lk, 1.5); }
+  this.txt(ctx, '— 1705년 6월 21일, 사시(巳時) —', cx, 208, 9, '#a090b0', L - 3.0);
+  if (L > 3.6 && Math.floor(g * 2) % 2 === 0) this.txt(ctx, '[ Enter ]', cx, 232, 9, '#c8b8d8', 1);
+  // 간헐 번개 섬광 + 도입 섬광
+  if (L > 3 && Math.floor(g * 1.3) % 4 === 0 && (g * 1.3) % 1 < .08) { ctx.fillStyle = 'rgba(255,200,230,.25)'; ctx.fillRect(0, 0, W, U.H); }
+  if (L < .14) { ctx.fillStyle = 'rgba(255,255,255,' + (1 - L / .14) + ')'; ctx.fillRect(0, 0, W, U.H); }
 };
 
 U.IntroScene.prototype.draw = function (ctx) {
