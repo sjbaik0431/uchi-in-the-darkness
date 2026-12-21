@@ -9,18 +9,33 @@ U.audio = {
   // 음계: 평조(밝음) / 계면조(어두움)
   SCALES: { pyeong: [0, 2, 4, 7, 9], gyemyeon: [0, 3, 5, 7, 10] },
 
+  /* 트랙 — 구역마다 다른 곡이 흐른다.
+     layers: taiko(북) horn(나발) pad(깔개) bell(종) wind(바람) water(물소리) gallop(말발굽 리듬)
+     값은 0~1 의 세기. 레이어를 쌓아 같은 음계로도 곡마다 색이 달라진다. */
   TRACKS: {
-    title:   { bpm: 62, scale: 'gyemyeon', root: 53, lead: 'flute', drone: .30, perc: 0,   dens: .30 },
-    field:   { bpm: 84, scale: 'pyeong',   root: 55, lead: 'pluck', drone: .18, perc: .25, dens: .55 },
-    ruin:    { bpm: 70, scale: 'gyemyeon', root: 50, lead: 'bow',   drone: .28, perc: .10, dens: .40 },
-    battle:  { bpm: 132, scale: 'gyemyeon', root: 57, lead: 'pluck', drone: .22, perc: .85, dens: .80 },
-    boss1:   { bpm: 118, scale: 'gyemyeon', root: 49, lead: 'flute', drone: .34, perc: .70, dens: .70 },
-    boss2:   { bpm: 126, scale: 'gyemyeon', root: 52, lead: 'bow',   drone: .30, perc: .75, dens: .75 },
-    boss3:   { bpm: 108, scale: 'pyeong',   root: 55, lead: 'flute', drone: .26, perc: .60, dens: .65 },
-    memory:  { bpm: 56, scale: 'pyeong',   root: 60, lead: 'pluck', drone: .14, perc: 0,   dens: .35 },
+    title:   { bpm: 62, scale: 'gyemyeon', root: 53, lead: 'flute', drone: .30, perc: 0,   dens: .30, pad: .5 },
+    field:   { bpm: 84, scale: 'pyeong',   root: 55, lead: 'pluck', drone: .18, perc: .25, dens: .55, wind: .4 },
+    ruin:    { bpm: 70, scale: 'gyemyeon', root: 50, lead: 'bow',   drone: .28, perc: .10, dens: .40, wind: .6, bell: .4 },
+    battle:  { bpm: 132, scale: 'gyemyeon', root: 57, lead: 'pluck', drone: .22, perc: .85, dens: .80, taiko: .6 },
+    boss1:   { bpm: 118, scale: 'gyemyeon', root: 49, lead: 'flute', drone: .34, perc: .70, dens: .70, taiko: .8, horn: .6 },
+    boss2:   { bpm: 126, scale: 'gyemyeon', root: 52, lead: 'bow',   drone: .30, perc: .75, dens: .75, taiko: .9, horn: .7 },
+    boss3:   { bpm: 108, scale: 'pyeong',   root: 55, lead: 'flute', drone: .26, perc: .60, dens: .65, taiko: 1, horn: .9, pad: .6 },
+    memory:  { bpm: 56, scale: 'pyeong',   root: 60, lead: 'pluck', drone: .14, perc: 0,   dens: .35, pad: .4 },
     forge:   { bpm: 96, scale: 'pyeong',   root: 58, lead: 'pluck', drone: .12, perc: .45, dens: .60 },
-    intro:   { bpm: 66, scale: 'gyemyeon', root: 45, lead: 'bow',   drone: .55, perc: .55, dens: .45 },
-    ending:  { bpm: 58, scale: 'pyeong',   root: 57, lead: 'flute', drone: .20, perc: 0,   dens: .32 }
+    ending:  { bpm: 58, scale: 'pyeong',   root: 57, lead: 'flute', drone: .20, perc: 0,   dens: .32, pad: .6, bell: .5 },
+    intro:   { bpm: 66, scale: 'gyemyeon', root: 45, lead: 'bow',   drone: .55, perc: .55, dens: .45, taiko: .8, horn: .5 },
+    // ── 구역별 곡 ──
+    forest:  { bpm: 76, scale: 'pyeong',   root: 52, lead: 'flute', drone: .16, perc: .12, dens: .50, wind: .7, pad: .3 },
+    waterfall:{ bpm: 88, scale: 'pyeong',  root: 57, lead: 'pluck', drone: .14, perc: .30, dens: .62, water: .9, pad: .4 },
+    summit:  { bpm: 92, scale: 'pyeong',   root: 50, lead: 'flute', drone: .30, perc: .40, dens: .55, taiko: .55, horn: .65, pad: .5, wind: .5 },
+    plain:   { bpm: 96, scale: 'pyeong',   root: 55, lead: 'pluck', drone: .16, perc: .50, dens: .60, wind: .4, gallop: .5 },
+    river:   { bpm: 64, scale: 'gyemyeon', root: 50, lead: 'flute', drone: .30, perc: .20, dens: .45, water: 1, taiko: .35, pad: .5, bell: .3 },
+    baekdu:  { bpm: 60, scale: 'gyemyeon', root: 47, lead: 'flute', drone: .40, perc: .08, dens: .38, bell: 1, pad: .8, horn: .45, wind: 1 },
+    steppe:  { bpm: 104, scale: 'pyeong',  root: 53, lead: 'bow',   drone: .26, perc: .65, dens: .65, taiko: .5, horn: .8, gallop: 1, wind: .6 },
+    cult:    { bpm: 100, scale: 'gyemyeon', root: 48, lead: 'bow',  drone: .36, perc: .70, dens: .60, taiko: .85, horn: .75, bell: .3 },
+    blackmtn:{ bpm: 84, scale: 'gyemyeon', root: 46, lead: 'bow',   drone: .42, perc: .45, dens: .50, taiko: .6, horn: .5, wind: .8 },
+    bloodfall:{ bpm: 92, scale: 'gyemyeon', root: 44, lead: 'bow',  drone: .45, perc: .55, dens: .55, taiko: .8, water: .6, horn: .4 },
+    altar:   { bpm: 78, scale: 'gyemyeon', root: 43, lead: 'bow',   drone: .55, perc: .60, dens: .52, taiko: 1, horn: 1, pad: .9, bell: .6 }
   },
 
   init: function () {
@@ -78,7 +93,7 @@ U.audio = {
       g.gain.linearRampToValueAtTime(gain * 0.8, t + 0.13);
       g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     }
-    o.connect(lp); lp.connect(g); g.connect(this.musicGain);
+    o.connect(lp); lp.connect(g); g.connect(this.bus || this.musicGain);
     o.start(t); o.stop(t + dur + 0.05);
   },
 
@@ -93,7 +108,7 @@ U.audio = {
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(gain * 0.5, t + 0.4);
       g.gain.linearRampToValueAtTime(0, t + dur);
-      o.connect(lp); lp.connect(g); g.connect(this.musicGain);
+      o.connect(lp); lp.connect(g); g.connect(this.bus || this.musicGain);
       o.start(t); o.stop(t + dur + .1);
     }
   },
@@ -208,7 +223,7 @@ U.audio = {
   },
 
   /* 나발(긴 나팔) — 톱니파 3겹 + 로우패스. 장엄한 도입부용 */
-  horn: function (t, dur, hz, gain) {
+  horn: function (t, dur, hz, gain, dest) {
     if (!this.ready || this.muted) return;
     var c = this.ctx, lp = c.createBiquadFilter(), g = c.createGain();
     lp.type = 'lowpass'; lp.frequency.setValueAtTime(380, t);
@@ -220,7 +235,7 @@ U.audio = {
       var o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz * m * (1 + i * .002);
       o.connect(lp); o.start(t); o.stop(t + dur + .1);
     });
-    lp.connect(g); g.connect(this.sfxGain);
+    lp.connect(g); g.connect(dest || this.sfxGain);
   },
 
   /* 상승음(리저) — 클라이맥스 직전의 긴장 */
@@ -331,40 +346,86 @@ U.audio = {
   },
 
   // ─────────────────────────────── BGM 시퀀서
+  /* 곡 전환은 크로스페이드 — 곡마다 전용 버스(GainNode)를 두고 이전 버스를 서서히 끈다 */
   play: function (name) {
     if (!this.ready || this.track === name) return;
-    this.track = name; this.step = 0;
-    clearInterval(this.timer);
     var cfg = this.TRACKS[name];
     if (!cfg) return;
-    var A = this, rng = new U.RNG(name.length * 7919 + 13);
-    var beat = 60 / cfg.bpm;
-    var scale = this.SCALES[cfg.scale];
-    var melody = [];
-    for (var i = 0; i < 16; i++) {          // 16스텝 모티프를 미리 만든다
-      melody.push(rng.chance(cfg.dens)
-        ? scale[rng.int(0, scale.length - 1)] + 12 * rng.int(0, 1) : null);
+    var c = this.ctx, A = this, t0 = c.currentTime, first = !this.track;
+    this.track = name; this.step = 0;
+    clearInterval(this.timer);
+    if (this.bus) {                                   // 이전 곡 페이드아웃
+      var old = this.bus;
+      try { old.gain.setTargetAtTime(0, t0, .35); } catch (e) {}
+      setTimeout(function () { try { old.disconnect(); } catch (e) {} }, 2600);
     }
+    var bus = c.createGain();
+    bus.gain.value = 0; bus.connect(this.musicGain); this.bus = bus;
+    try { bus.gain.setTargetAtTime(1, t0 + (first ? 0 : .5), first ? .05 : .5); } catch (e) { bus.gain.value = 1; }
 
+    var hs = 0; for (var q = 0; q < name.length; q++) hs = (hs * 31 + name.charCodeAt(q)) | 0;
+    var rng = new U.RNG(Math.abs(hs) % 99991 + 13);
+    var beat = 60 / cfg.bpm, scale = this.SCALES[cfg.scale], nS = scale.length;
+
+    // 선율 — 무작위 점프 대신 '걸어가는' 윤곽(대부분 인접음, 가끔 도약)으로 4개 악구를 만든다.
+    // 악구 A 는 A·A'·B·C 순으로 변주해 8마디 안에서는 같은 곡이 반복되지 않는다.
+    function phrase(startDeg, climb) {
+      var out = [], deg = startDeg;
+      for (var i = 0; i < 16; i++) {
+        if (!rng.chance(cfg.dens * (i % 4 === 0 ? 1.4 : 1))) { out.push(null); continue; }
+        var r = rng.next();
+        deg += r < .62 ? (rng.chance(.5) ? 1 : -1) : r < .88 ? (rng.chance(.5) ? 2 : -2) : (rng.chance(.5) ? 4 : -3);
+        deg += climb && i > 10 ? 1 : 0;
+        deg = U.clamp(deg, -2, nS * 2 - 1);
+        var oct = Math.floor(deg / nS), d = ((deg % nS) + nS) % nS;
+        out.push(scale[d] + 12 * oct);
+      }
+      return out;
+    }
+    var mA = phrase(2, false), mB = phrase(4, true), mC = phrase(0, false);
+    var mAp = mA.map(function (n, i) { return (n !== null && i > 11) ? n + (rng.chance(.5) ? 2 : 3) : n; });
+    var order = [mA, mAp, mB, mC];
+
+    var chordDeg = [0, 2, 4];
     this.timer = setInterval(function () {
       if (!A.ready || A.muted) return;
       var t = A.ctx.currentTime + 0.05;
-      var s = A.step % 16, bar = Math.floor(A.step / 16);
-      var w = A.warp();
+      var s = A.step % 16, bar = Math.floor(A.step / 16), w = A.warp();
+      var mel = order[bar % 4];
 
-      if (s === 0) A.drone(cfg.root, t, beat * 16, cfg.drone);
-      var n = melody[s];
+      if (s === 0) {
+        A.drone(cfg.root, t, beat * 16, cfg.drone);
+        if (cfg.pad) chordDeg.forEach(function (d, i) {      // 깔개 — 화음을 길게 깐다
+          A.note(cfg.root + 12 + scale[(d + (bar % 4 === 2 ? 1 : 0)) % nS], t, beat * 15, 'bow', .035 * cfg.pad);
+        });
+        if (cfg.horn && bar % 2 === 0)                       // 나발 — 두 마디마다 한 번 길게
+          A.horn(t, beat * 7, A.hz(cfg.root - 12 + (bar % 4 === 2 ? scale[2] : 0)), .13 * cfg.horn, A.bus);
+        if (cfg.wind) A.noise(t, beat * 12, 520, .5, .05 * cfg.wind, A.bus);
+      }
+      var n = mel[s];
       if (n !== null) {
-        // 마디마다 조금씩 변주 — 반복 피로를 줄인다
         var oct = (bar % 4 === 3 && rng.chance(.4)) ? 12 : 0;
-        A.note(cfg.root + n + oct, t, beat * (1.4 + Math.random() * .8),
-          cfg.lead, 0.11 + w * 0.03);
+        A.note(cfg.root + n + oct, t, beat * (1.4 + Math.random() * .8), cfg.lead, 0.11 + w * 0.03);
       }
       if (cfg.perc > 0) {
-        if (s % 4 === 0) A.noise(t, .12, 200, .8, .16 * cfg.perc, A.musicGain);  // 장구 궁편
-        if (s % 4 === 2) A.noise(t, .06, 1800, 2, .10 * cfg.perc, A.musicGain);  // 채편
-        if (cfg.perc > .6 && s % 8 === 7) A.noise(t, .05, 3200, 3, .09, A.musicGain);
+        if (s % 4 === 0) A.noise(t, .12, 200, .8, .16 * cfg.perc, A.bus);   // 장구 궁편
+        if (s % 4 === 2) A.noise(t, .06, 1800, 2, .10 * cfg.perc, A.bus);   // 채편
+        if (cfg.perc > .6 && s % 8 === 7) A.noise(t, .05, 3200, 3, .09, A.bus);
       }
+      if (cfg.taiko) {                                        // 북 — 박마다 가슴을 치는 저음
+        var hit = (s === 0) ? 1 : (s === 8) ? .8 : (cfg.taiko > .7 && s % 4 === 0) ? .45 : (cfg.taiko > .9 && s === 14) ? .6 : 0;
+        if (hit) { A.blip(t, 140, 40, .38, 'sine', .55 * cfg.taiko * hit, A.bus); A.noise(t, .08, 320, 1, .22 * cfg.taiko * hit, A.bus); }
+      }
+      if (cfg.gallop && (s % 8 === 0 || s % 8 === 3 || s % 8 === 4))   // 말발굽 따그닥-따그닥
+        A.noise(t, .07, 260, .9, .17 * cfg.gallop, A.bus);
+      if (cfg.bell && s === 8 && bar % 2 === 1) {             // 종 — 길게 울린다
+        var bn = cfg.root + 24 + scale[(bar * 2) % nS];
+        A.blip(t, A.hz(bn), A.hz(bn) * .995, 2.2, 'sine', .07 * cfg.bell, A.bus);
+        A.blip(t, A.hz(bn) * 2.76, A.hz(bn) * 2.74, 1.2, 'sine', .03 * cfg.bell, A.bus);
+      }
+      if (cfg.water && Math.random() < .28 * cfg.water)       // 물방울·여울
+        A.blip(t + Math.random() * .1, 900 + Math.random() * 1400, 500, .05, 'sine', .035 * cfg.water, A.bus);
+      if (cfg.water && s % 8 === 2) A.noise(t, beat * 3, 1400, .7, .03 * cfg.water, A.bus);
       A.step++;
     }, (60 / cfg.bpm) * 1000 / 2);   // 8분음표 간격
   },

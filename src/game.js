@@ -57,7 +57,7 @@ U.Game.prototype.loadChapter = function (n) {
   this.curZone = this.world.zoneAt(this.player.x);
   this.zoneCard = 0;
   U.camera.x = this.player.x - U.W / 2; U.camera.y = this.player.y - U.H / 2;
-  U.audio.play(st.bgm);
+  U.audio.play((this.curZone && this.curZone.bgm) || st.bgm);
   U.audio.setMagi(this.save.magi);
 
   // 최종장 진입 — 정화 의식(대가 시스템)
@@ -328,6 +328,7 @@ U.Game.prototype.update = function (dt) {
   if (z !== this.curZone) {
     this.curZone = z; this.zoneCard = 3.0;
     U.audio.sfx('star');
+    if (z.bgm && !this.boss) U.audio.play(z.bgm);       // 구역마다 다른 곡으로 크로스페이드
   }
   if (this.zoneCard > 0) this.zoneCard -= dt;
 

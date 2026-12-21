@@ -102,45 +102,46 @@ U.STAGES = [
     seed: 1705, len: 96, enemies: ['sword', 'sword', 'bow'], enemyCount: 10, ore: 4, platforms: .4,
     pits: false, spring: false, boss: null, bgm: 'ruin',
     zones: [
-      { at: 0,    theme: 'ruin',   name: '불탄 마을',      sub: '한양 근교' },
-      { at: .40,  theme: 'grass',  name: '재가 내린 들',   sub: '마을 밖 벌판' },
-      { at: .72,  theme: 'forest', name: '성 밖 솔숲',     sub: '북으로 가는 길' }
+      { at: 0,    theme: 'ruin',   name: '불탄 마을',      sub: '한양 근교', bgm: 'ruin' },
+      { at: .40,  theme: 'grass',  name: '재가 내린 들',   sub: '마을 밖 벌판', bgm: 'field' },
+      { at: .72,  theme: 'forest', name: '성 밖 솔숲',     sub: '북으로 가는 길', bgm: 'forest' }
     ] },
 
   { id: 1, title: '一章 · 그림자 없는 자', place: '묘향산', theme: 'forest',
     seed: 621, len: 168, enemies: ['sword', 'bow', 'shield'], enemyCount: 21, ore: 7, platforms: .8,
     boss: 'mooyoung', bgm: 'field',
     zones: [
-      { at: 0,    theme: 'forest',    name: '묘향산 초입',   sub: '솔숲' },
-      { at: .34,  theme: 'waterfall', name: '구룡폭(九龍瀑)', sub: '묘향산 서편' },
-      { at: .68,  theme: 'mountain',  name: '묘향산 상봉',   sub: '해발 천구백 척' }
+      { at: 0,    theme: 'forest',    name: '묘향산 초입',   sub: '솔숲', bgm: 'forest' },
+      { at: .34,  theme: 'waterfall', name: '구룡폭(九龍瀑)', sub: '묘향산 서편', bgm: 'waterfall' },
+      { at: .68,  theme: 'mountain',  name: '묘향산 상봉',   sub: '해발 천구백 척', bgm: 'summit' }
     ] },
 
   { id: 2, title: '二章 · 압록의 밤', place: '의주', theme: 'grass',
     seed: 1708, len: 156, enemies: ['sword', 'bow', 'yomul', 'shield'], enemyCount: 22, ore: 7, platforms: .9,
-    boss: 'shade', bgm: 'field',
+    boss: 'shade', bgm: 'plain', crossing: { at: .72, w: 14 },
     zones: [
-      { at: 0,    theme: 'grass',     name: '의주 벌판',     sub: '평안도 북단' },
-      { at: .38,  theme: 'waterfall', name: '삭주 물목',     sub: '압록 지류' },
-      { at: .70,  theme: 'river',     name: '압록강 나루',   sub: '국경' }
+      { at: 0,    theme: 'grass',     name: '의주 벌판',     sub: '평안도 북단', bgm: 'plain' },
+      { at: .38,  theme: 'waterfall', name: '삭주 물목',     sub: '압록 지류', bgm: 'waterfall' },
+      { at: .70,  theme: 'river',     name: '압록강 나루',   sub: '국경 · 징검돌을 밟고 강을 건너라', bgm: 'river' }
     ] },
 
   { id: 3, title: '三章 · 방울 소리', place: '청 · 요동', theme: 'forest',
     seed: 909, len: 176, enemies: ['sword_dark', 'bow', 'mage', 'yomul', 'shield'], enemyCount: 23, ore: 9,
     platforms: 1.0, boss: 'seolran', bgm: 'field',
     zones: [
-      { at: 0,    theme: 'forest',   name: '자작나무 숲',   sub: '요동 변경' },
-      { at: .36,  theme: 'grass',    name: '요동 벌',       sub: '만주 벌판' },
-      { at: .70,  theme: 'liaodong', name: '마교 외단',     sub: '요동성 북문' }
+      { at: 0,    theme: 'forest',   name: '자작나무 숲',   sub: '요동 변경', bgm: 'forest' },
+      { at: .27,  theme: 'snow',     name: '백두산 설산',   sub: '천지 아래 눈보라', bgm: 'baekdu' },
+      { at: .55,  theme: 'plateau',  name: '만주 고원',     sub: '끝없이 트인 초원', bgm: 'steppe' },
+      { at: .80,  theme: 'liaodong', name: '마교 외단',     sub: '요동성 북문', bgm: 'cult' }
     ] },
 
   { id: 4, title: '終章 · 벗', place: '마교 제단', theme: 'mountain',
     seed: 1111, len: 104, enemies: ['sword_dark', 'mage', 'shield'], enemyCount: 15, ore: 4,
     platforms: .5, boss: 'suil', bgm: 'ruin',
     zones: [
-      { at: 0,   theme: 'mountain', name: '제단 오르는 길', sub: '흑산(黑山)' },
-      { at: .42, theme: 'waterfall', name: '혈폭(血瀑)',    sub: '붉게 언 폭포' },
-      { at: .74, theme: 'altar',    name: '마교 제단',      sub: '교주가 기다린다' }
+      { at: 0,   theme: 'mountain', name: '제단 오르는 길', sub: '흑산(黑山)', bgm: 'blackmtn' },
+      { at: .42, theme: 'waterfall', name: '혈폭(血瀑)',    sub: '붉게 언 폭포', bgm: 'bloodfall' },
+      { at: .74, theme: 'altar',    name: '마교 제단',      sub: '교주가 기다린다', bgm: 'altar' }
     ] }
 ];
 

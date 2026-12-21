@@ -22,7 +22,14 @@ U.THEMES = {
   forest:  { sky: ['#101d16', '#27402e'], hill: ['#1a2c20', '#26402c', '#38583e'],
              ground: '#1d2419', top: '#33512f', deco: 'forest', mist: 'rgba(150,195,160,.16)' },
   grass:   { sky: ['#141d24', '#2a3a3a'], hill: ['#1a2620', '#24342a', '#334834'],
-             ground: '#2a2a1e', top: '#4d6236', deco: 'grass', mist: 'rgba(200,210,160,.10)' }
+             ground: '#2a2a1e', top: '#4d6236', deco: 'grass', mist: 'rgba(200,210,160,.10)' },
+
+  // 백두산 설산 — 푸른 밤하늘 아래 흰 능선, 눈보라
+  snow:    { sky: ['#142038', '#5a7898'], hill: ['#8aa0bc', '#a8bcd4', '#c8d8ea'],
+             ground: '#7e90a8', top: '#e6eef8', deco: 'snowpine', mist: 'rgba(230,240,255,.26)', snow: true },
+  // 만주 고원 — 끝없이 트인 지평선, 바람에 눕는 풀
+  plateau: { sky: ['#1a2a4a', '#9a7a5e'], hill: ['#3a4a38', '#4e6040', '#68804a'],
+             ground: '#4a4a26', top: '#8c9a46', deco: 'steppe', mist: 'rgba(235,205,150,.14)', wind: true }
 };
 
 /* 색 보간 — 구역 경계의 배경색 전환과 대기 원근(하늘색에 섞기)에 쓴다.
@@ -104,6 +111,22 @@ U.World.prototype.build = function () {
     }
     level();
   }
+  // ── 강 건너기(도하) — 넓은 물목 위에 징검돌 발판만 놓는다.
+  //    구덩이 양쪽을 같은 높이로 맞추고, 발판 간격은 점프 사거리 안(1~2칸)으로 제한한다.
+  var cross = this.cfg.crossing, crossPlat = [];
+  if (cross) {
+    var ca = Math.round(cross.at * T), cb = ca + cross.w;
+    pits = pits.filter(function (pp) { return pp[1] < ca - 5 || pp[0] > cb + 5; });
+    var lv0 = gh[ca - 1];
+    for (x = ca - 4; x < cb + 4; x++) gh[x] = lv0;
+    for (x = ca - 5; x >= 1; x--) gh[x] = U.clamp(gh[x], gh[x + 1] - 1, gh[x + 1] + 1);
+    for (x = cb + 4; x < T; x++) gh[x] = U.clamp(gh[x], gh[x - 1] - 1, gh[x - 1] + 1);
+    for (x = T - 16; x < T; x++) gh[x] = gh[T - 17];
+    pits.push([ca, cb]);
+    var np = Math.floor((cross.w - 1) / 5);
+    for (var cp = 0; cp < np; cp++) crossPlat.push([ca + 1 + cp * 5, lv0 - 3 - (cp % 2)]);
+    this.crossing = { x0: ca, x1: cb };
+  }
   var inPit = function (px) {
     for (var i = 0; i < pits.length; i++) if (px >= pits[i][0] && px < pits[i][1]) return true;
     return false;
@@ -126,6 +149,9 @@ U.World.prototype.build = function () {
     for (var k = 0; k < pw2 && x + k < T; k++) g[py][x + k] = 3;   // 3 = 통과 가능 발판
     x += pw2 + 2;
   }
+  crossPlat.forEach(function (cp2) {            // 도하 징검돌 — 폭 3칸
+    for (var kk = 0; kk < 3; kk++) g[cp2[1]][cp2[0] + kk] = 3;
+  });
 
   // ── 경공 앵커 (구덩이 위 · 높은 곳)
   for (var i = 0; i < pits.length; i++) {
@@ -191,7 +217,7 @@ U.World.prototype.build = function () {
     this.zones.push({
       x0: Math.round(z.at * this.w),
       x1: zi + 1 < zc.length ? Math.round(zc[zi + 1].at * this.w) : this.w + 64,
-      theme: z.theme, name: z.name, sub: z.sub || '',
+      theme: z.theme, name: z.name, sub: z.sub || '', bgm: z.bgm,
       th: U.THEMES[z.theme] || this.theme
     });
   }
@@ -463,6 +489,28 @@ U.World.prototype.drawBG = function (ctx, cx, cy, magi) {
   }
   ctx.restore();
 
+  // 6.5 눈보라 · 고원 바람 — 구역에 들어서면 서서히 짙어진다
+  if (A.snow || B.snow) {
+    var sa = A.snow ? 1 - k : k;
+    ctx.fillStyle = 'rgba(245,250,255,' + (.8 * sa) + ')';
+    for (var q = 0; q < 90; q++) {
+      var qs = .6 + (q % 5) * .35, qx = ((q * 97 + TT * (22 + q % 7 * 6) * qs - cx * .25 * qs) % (U.W + 40) + U.W + 40) % (U.W + 40) - 20;
+      var qy = (q * 53 + TT * (30 + q % 9 * 8) * qs) % (U.H + 20);
+      ctx.fillRect(qx + Math.sin(TT * 1.4 + q) * 4, qy, qs > 1.2 ? 2 : 1, qs > 1.2 ? 2 : 1);
+    }
+    ctx.fillStyle = 'rgba(235,245,255,' + (.10 * sa) + ')';          // 몰아치는 눈안개
+    ctx.fillRect(0, 0, U.W, U.H);
+  }
+  if (A.wind || B.wind) {
+    var wa = A.wind ? 1 - k : k;
+    ctx.strokeStyle = 'rgba(255,236,190,' + (.18 * wa) + ')'; ctx.lineWidth = 1;
+    for (var q2 = 0; q2 < 16; q2++) {
+      var wx = ((q2 * 71 + TT * (140 + q2 % 4 * 40) - cx * .4) % (U.W + 120) + U.W + 120) % (U.W + 120) - 60;
+      var wy = 120 + (q2 * 37) % 130;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 26 + q2 % 3 * 10, wy - 2); ctx.stroke();
+    }
+  }
+
   // 7. 마기 침식
   if (magi > 30) {
     var a2 = (magi - 30) / 70;
@@ -547,7 +595,7 @@ U.World.prototype.drawBackProp = function (ctx, x, y, bp, th) {
   var s = bp.s, kind = th.deco;
   ctx.globalAlpha = .5;
   ctx.fillStyle = U.mixRGB(th.hill[2], '#000000', .25);
-  if (kind === 'forest' || kind === 'pine') {
+  if (kind === 'forest' || kind === 'pine' || kind === 'snowpine') {
     ctx.fillRect(x - 1, y - 26 * s, 3 * s, 26 * s);
     for (var i = 0; i < 4; i++) {
       var w = (17 - i * 3.4) * s, h = 11 * s, yy = y - (14 + i * 10) * s;
@@ -559,8 +607,8 @@ U.World.prototype.drawBackProp = function (ctx, x, y, bp, th) {
     ctx.moveTo(x - 16 * s, y); ctx.lineTo(x - 9 * s, y - 30 * s);
     ctx.lineTo(x + 7 * s, y - 34 * s); ctx.lineTo(x + 17 * s, y);
     ctx.closePath(); ctx.fill();
-  } else if (kind === 'grass') {
-    ctx.beginPath(); ctx.ellipse(x, y, 22 * s, 9 * s, 0, Math.PI, 0); ctx.fill();
+  } else if (kind === 'grass' || kind === 'steppe') {
+    ctx.beginPath(); ctx.ellipse(x, y, kind === 'steppe' ? 34 * s : 22 * s, 9 * s, 0, Math.PI, 0); ctx.fill();
   } else if (kind === 'banner' || kind === 'pillar') {
     ctx.fillRect(x - 6 * s, y - 46 * s, 12 * s, 46 * s);
   } else {
@@ -580,7 +628,7 @@ U.World.prototype.drawFG = function (ctx, cx, cy) {
     ctx.globalAlpha = .7;
     ctx.fillStyle = U.mixRGB(th.ground, '#000000', .62);
     ctx.strokeStyle = ctx.fillStyle;
-    if (th.deco === 'forest' || th.deco === 'pine') {
+    if (th.deco === 'forest' || th.deco === 'pine' || th.deco === 'snowpine') {
       if (fp.top) {                         // 위에서 드리운 가지
         ctx.fillRect(x, -10, 7 * s, 26 * s);
         for (var b = 0; b < 3; b++) {
@@ -592,7 +640,7 @@ U.World.prototype.drawFG = function (ctx, cx, cy) {
       } else {                              // 앞을 가로지르는 나무 기둥
         ctx.fillRect(x, -20, 13 * s, U.H + 40);
       }
-    } else if (th.deco === 'grass') {       // 화면 아래 풀숲
+    } else if (th.deco === 'grass' || th.deco === 'steppe') {       // 화면 아래 풀숲
       for (var g2 = 0; g2 < 14; g2++) {
         var gx = x + g2 * 7 * s;
         ctx.beginPath();
@@ -673,9 +721,9 @@ U.World.prototype.drawDeco = function (ctx, x, y, d, th, zs) {
   ctx.save();
   // 안쪽일수록 옅게 — 공기가 끼어든다
   if (zs !== undefined && zs < 1) ctx.globalAlpha = 0.55 + zs * 0.45;
-  if (k === 'pine' || k === 'forest') {     // 소나무 / 자작나무
-    var dense = k === 'forest';
-    var body = dense ? ['#1b2d1c', '#162616', '#22381f'][d.k] : ['#22301f', '#1b2818', '#2a3a24'][d.k];
+  if (k === 'pine' || k === 'forest' || k === 'snowpine') {     // 소나무 / 자작나무 / 눈 덮인 침엽수
+    var dense = k === 'forest', snowy = k === 'snowpine';
+    var body = snowy ? ['#2c4258', '#264058', '#34506a'][d.k] : dense ? ['#1b2d1c', '#162616', '#22381f'][d.k] : ['#22301f', '#1b2818', '#2a3a24'][d.k];
     ctx.fillStyle = '#241c1a';
     ctx.fillRect(x - 1, y - 24 * s, 3, 24 * s);
     for (var i = 0; i < (dense ? 4 : 3); i++) {
@@ -685,6 +733,7 @@ U.World.prototype.drawDeco = function (ctx, x, y, d, th, zs) {
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = U.mixRGB(body, '#cfe0ff', .14);   // 가지 윗면 달빛
       ctx.fillRect(x - w * .5, yy - h * .35, w * .5, 1);
+      if (snowy) { ctx.fillStyle = '#eef4fc'; ctx.beginPath(); ctx.moveTo(x, yy - h); ctx.lineTo(x - w * .55, yy - h * .42); ctx.lineTo(x + w * .55, yy - h * .42); ctx.fill(); }
     }
   } else if (k === 'ruin') {                // 무너진 기둥
     ctx.fillStyle = ['#3a3038', '#2e262e', '#443a40'][d.k];
@@ -698,12 +747,13 @@ U.World.prototype.drawDeco = function (ctx, x, y, d, th, zs) {
       ctx.quadraticCurveTo(x + j * 3 - 2, y - 10 * s, x + j * 3 + 3, y - 15 * s);
       ctx.stroke();
     }
-  } else if (k === 'grass') {               // 초원 — 풀포기와 들꽃
-    ctx.strokeStyle = ['#4f6c33', '#5d7c3c', '#43602c'][d.k]; ctx.lineWidth = 1.4;
+  } else if (k === 'grass' || k === 'steppe') {               // 초원 — 풀포기와 들꽃 (고원은 키 큰 풀이 바람에 눕는다)
+    var st = k === 'steppe', lean = st ? Math.sin(U.now() * 1.6 + x * .05) * 3 + 5 : 0;
+    ctx.strokeStyle = st ? ['#9aa648', '#b4b458', '#82923c'][d.k] : ['#4f6c33', '#5d7c3c', '#43602c'][d.k]; ctx.lineWidth = 1.4;
     for (var g = 0; g < 6; g++) {
       var gx = x + g * 2.6 - 6;
       ctx.beginPath(); ctx.moveTo(gx, y);
-      ctx.quadraticCurveTo(gx + 2 * s, y - 8 * s, gx + 6 * s, y - 12 * s);
+      ctx.quadraticCurveTo(gx + 2 * s, y - (st ? 14 : 8) * s, gx + 6 * s + lean, y - (st ? 21 : 12) * s);
       ctx.stroke();
     }
     if (d.k === 1) {
