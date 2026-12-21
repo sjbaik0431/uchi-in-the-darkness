@@ -364,9 +364,15 @@ U.Player.prototype.tickRain = function (dt) {
   this.rainT -= dt; this.rainAcc += dt;
   while (this.rainAcc > .045) {
     this.rainAcc -= .045;
-    var x = this.rainX + (Math.random() * 2 - 1) * 130;
+    // 화살비는 '유도 비' — 절반 이상은 범위 안의 적 머리 위로 떨어진다 (무작위로만 뿌리면 빗나가서 쓸모가 없다)
+    var x = this.rainX + (Math.random() * 2 - 1) * 130, z = Math.random(), tgt = null, rx = this.rainX;
+    if (Math.random() < .6) {
+      var cand = this.g.enemies.filter(function (e) { return !e.dead && Math.abs(e.x - rx) < 190; });
+      if (cand.length) tgt = cand[Math.floor(Math.random() * cand.length)];
+    }
+    if (tgt) { x = tgt.x + tgt.w / 2 + (Math.random() * 2 - 1) * 8; z = tgt.z; }
     this.g.projectiles.push(new U.Arrow(x, this.y - 190 - Math.random() * 60, 0, 420 + Math.random() * 90,
-      U.SKILL.gildong.dmg * this.dmgMul(), 'player', 'arrow', Math.random(), { top: true }));
+      U.SKILL.gildong.dmg * this.dmgMul(), 'player', 'arrow', z, { top: true }));
   }
 };
 
