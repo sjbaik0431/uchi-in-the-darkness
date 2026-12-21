@@ -61,7 +61,7 @@ U.input = {
     KeyJ: 'atk', KeyK: 'heavy',        // 예전 배치도 계속 통하게 남겨둔다
     KeyI: 'guard', ShiftLeft: 'wire', ShiftRight: 'wire',
     KeyQ: 'swap', KeyE: 'use', Tab: 'menu', Escape: 'menu',
-    Enter: 'confirm', KeyF: 'magi'
+    Enter: 'confirm', KeyF: 'magi', KeyD: 'skill'
   },
   // e.code 를 제공하지 않는 입력 경로를 위한 e.key 폴백
   keymap: {
@@ -70,7 +70,7 @@ U.input = {
     s: 'atk', a: 'heavy', l: 'dash',
     j: 'atk', k: 'heavy',
     i: 'guard', Shift: 'wire',
-    q: 'swap', e: 'use', Tab: 'menu', Escape: 'menu', Enter: 'confirm', f: 'magi'
+    q: 'swap', e: 'use', Tab: 'menu', Escape: 'menu', Enter: 'confirm', f: 'magi', d: 'skill'
   },
   act: function (e) {
     return this.map[e.code] ||
@@ -146,7 +146,28 @@ U.loadSprites = function () {
     return U.loadImage('assets/sprites/' + n + '.png').then(function (img) {
       U.sprites[n] = new U.Sprite(img, anims);
     });
-  }));
+  })).then(function () {
+    // 같은 도트 원본에 색을 입혀 계급·종류를 구분한다 (방패병 · 호법 · 장로 · 빙술사)
+    U.tintSprite('mob_sword',      'mob_shield',  'rgba(70,130,210,.42)');
+    U.tintSprite('mob_sword_dark', 'mob_hobeop',  'rgba(150,60,200,.40)');
+    U.tintSprite('mob_sword_dark', 'mob_elder',   'rgba(220,170,40,.42)');
+    U.tintSprite('mob_mage',       'mob_frost',   'rgba(120,210,255,.50)');
+    U.tintSprite('mob_sword',      'mob_ice_guard','rgba(170,230,255,.45)');
+    U.tintSprite('mob_bow',        'mob_bow_elite','rgba(220,90,60,.40)');
+  });
+};
+
+U.tintSprite = function (from, to, rgba) {
+  try {
+    var src = U.sprites[from]; if (!src) return;
+    var c = document.createElement('canvas');
+    c.width = src.img.width; c.height = src.img.height;
+    var x = c.getContext('2d');
+    x.drawImage(src.img, 0, 0);
+    x.globalCompositeOperation = 'source-atop';      // 투명 픽셀은 건드리지 않고 몸에만 색을 입힌다
+    x.fillStyle = rgba; x.fillRect(0, 0, c.width, c.height);
+    U.sprites[to] = new U.Sprite(c, src.anims);
+  } catch (e) { U.sprites[to] = U.sprites[from]; }
 };
 
 // ───────────────────────────────────────────── 카메라
@@ -226,6 +247,11 @@ U.fx = {
       life: .16, max: .16, col: col || 'rgba(255,255,255,.9)'
     });
   },
+  /* 빛기둥 — 칠성검진·낙뢰. 위에서 내리꽂히는 수직 광선. */
+  pillar: function (x, y, z, col, h) {
+    this.list.push({ pillar: true, x: x, y: y, z: z || 0, h: h || 120, life: .34, max: .34,
+      col: col || 'rgba(190,225,255,.9)' });
+  },
   text: function (x, y, s, col) {
     this.list.push({ txt: s, x: x, y: y, vy: -30, life: .7, max: .7, col: col || '#fff' });
   },
@@ -239,7 +265,7 @@ U.fx = {
       p.life -= dt;
       if (p.life <= 0) { this.list.splice(i, 1); continue; }
       if (p.txt) { p.y += p.vy * dt; p.vy *= 0.92; continue; }
-      if (p.slash || p.ring || p.shock || p.streak) continue;   // 반지름·알파는 draw 에서 계산
+      if (p.slash || p.ring || p.shock || p.streak || p.pillar) continue;   // 반지름·알파는 draw 에서 계산
       p.x += p.vx * dt; p.y += p.vy * dt;
       p.vy += p.grav * dt; p.vx *= 0.96;
     }
@@ -285,6 +311,17 @@ U.fx = {
           if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
         }
         ctx.closePath(); ctx.fill();
+      } else if (p.pillar) {
+        var pw = (4 + 20 * t), ph = p.h;
+        var pg = ctx.createLinearGradient(px, py - ph, px, py);
+        pg.addColorStop(0, 'rgba(255,255,255,0)'); pg.addColorStop(.5, p.col);
+        pg.addColorStop(1, 'rgba(255,255,255,.95)');
+        ctx.globalAlpha = Math.min(1, t * 1.8);
+        ctx.fillStyle = pg; ctx.fillRect(px - pw / 2, py - ph, pw, ph);
+        ctx.fillStyle = '#fff'; ctx.fillRect(px - pw * .18, py - ph, pw * .36, ph);
+        ctx.globalAlpha = Math.min(.8, t * 1.4);
+        ctx.strokeStyle = p.col; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(px, py, 8 + (1 - t) * 26, 3 + (1 - t) * 9, 0, 0, 6.3); ctx.stroke();
       } else if (p.streak) {
         ctx.globalAlpha = Math.min(.9, t * 1.6);
         ctx.strokeStyle = p.col; ctx.lineCap = 'round'; ctx.lineWidth = 2 + 2.4 * t;

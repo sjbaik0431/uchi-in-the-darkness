@@ -138,6 +138,22 @@ U.Game.prototype.onParry = function () {
   this.parryBoost = .6;
 };
 
+/* 패링 성공 — 가까운 적의 자세를 무너뜨린다(방패가 있으면 깨진다) */
+U.Game.prototype.onParryEnemy = function (h) {
+  if (this.boss && U.dist(h, this.boss) < 70) this.boss.stun = .55;
+  var best = null, bd = 90;
+  for (var i = 0; i < this.enemies.length; i++) {
+    var e = this.enemies[i];
+    if (e.dead || e.isBoss || e.gone) continue;
+    var dd = U.dist(h, e);
+    if (dd < bd) { bd = dd; best = e; }
+  }
+  if (best) {
+    best.mv = null; best.stun = Math.max(best.stun, .7); best.state = 'hurt'; best.t = 0;
+    if (best.d.shield && !best.shieldBroken) best.breakShield();
+  }
+};
+
 U.Game.prototype.onKill = function (e) {
   var s = this.save;
   s.kills++;
@@ -359,12 +375,12 @@ U.Game.prototype.resolveHits = function (dt) {
         if (U.hasStar(this.save, 'hang') && p.iframe > .2) dmg *= 1.3;
         if (U.hasStar(this.save, 'gak') && p.atkIdx === 2) dmg *= 1.15;
         if (U.hasStar(this.save, 'sam')) dmg *= 1.08;
-        e.hurt(dmg, h.dir, h.stun);
+        e.hurt(dmg, h.dir, h.stun, { brk: h.brk });
       }
     } else if (!p.dead && h.hits.length === 0 && U.aabb(h, p) && U.zHit(h, p, h.ztol)) {
-      var r = p.hurt(h.dmg * (0.6 + this.save.difficulty * 0.25), h.dir);
+      var r = p.hurt(h.dmg * (0.6 + this.save.difficulty * 0.25), h.dir, h.status);
       if (r) h.hits.push(p);
-      if (r === 'parry' && this.boss && U.dist(h, this.boss) < 70) this.boss.stun = .55;
+      if (r === 'parry') this.onParryEnemy(h);
     }
     if (h.life <= 0) this.hits.splice(i, 1);
   }
@@ -519,6 +535,21 @@ U.Game.prototype.drawHUD = function (ctx) {
   }
   ctx.textAlign = 'center';
   ctx.fillText(hcd > 0 ? 'E ' + Math.ceil(hcd) : 'E 회복', hx + 17, hy + 6);
+  ctx.textAlign = 'left';
+
+  // 광역 스킬 [D] 쿨다운
+  var scd = this.player.skCd || 0, sk = U.SKILL[s.who], smax = sk.cd;
+  var sx0 = 110, sy0 = 25;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(sx0, sy0, 62, 7);
+  if (scd > 0) {
+    ctx.fillStyle = 'rgba(120,150,210,.35)'; ctx.fillRect(sx0, sy0, 62 * (1 - scd / smax), 7);
+    ctx.fillStyle = '#6a7a9a';
+  } else {
+    ctx.fillStyle = 'rgba(70,100,170,.55)'; ctx.fillRect(sx0, sy0, 62, 7);
+    ctx.fillStyle = '#bcd4ff';
+  }
+  ctx.textAlign = 'center';
+  ctx.fillText(scd > 0 ? 'D ' + Math.ceil(scd) : 'D ' + sk.name, sx0 + 31, sy0 + 6);
   ctx.textAlign = 'left';
 
   // 캐릭터 · 무기
@@ -776,7 +807,7 @@ U.TitleScene.prototype.draw = function (ctx) {
   }
   ctx.fillStyle = '#3a3448'; ctx.font = '8px "Malgun Gothic"';
   ctx.fillText('← → 이동  ·  Space 점프  ·  S 약공격  ·  A 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 26);
-  ctx.fillText('Shift 경공  ·  Q 교체  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 14);
+  ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 14);
 };
 
 // ═══════════════════════════════════════════════ 엔딩

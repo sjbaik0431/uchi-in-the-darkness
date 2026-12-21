@@ -12,6 +12,7 @@ U.Hit = function (o) {
   this.magi = o.magi || 0; this.hits = []; this.pierce = o.pierce || 1;
   this.z = o.z || 0; this.ztol = o.ztol || U.ZTOL;
   this.stun = o.stun || 0.25;
+  this.brk = !!o.brk;            // 방패를 부수는 타격(강공격·광역기)
 };
 
 // ───────────────────────────────────────────── 플레이어
@@ -26,6 +27,8 @@ U.Player = function (game, who) {
   this.attacked = false; this.coyote = 0; this.jumpBuf = 0; this.dead = false;
   this.z = 0.40; this.zLand = 0.40;      // 깊이(0=앞, 1=안쪽)
   this.healCd = 0;                       // 회복 스킬 쿨다운
+  this.skCd = 0;                         // 광역 스킬 [D] 쿨다운
+  this.rainT = 0; this.rainX = 0; this.rainAcc = 0;   // 길동 화살비
 };
 
 /* 회복 스킬 [E] — 최대 체력 30% 즉시 회복.
@@ -111,7 +114,7 @@ U.Player.prototype.setState = function (s) {
   this.state = s; this.t = 0; this.frame = 0; this.ft = 0; this.attacked = false;
 };
 
-U.Player.prototype.hurt = function (dmg, dir) {
+U.Player.prototype.hurt = function (dmg, dir, status) {
   if (this.iframe > 0 || this.dead) return false;
   // 패링 성공
   if (this.state === 'guard' && this.parryWin > 0) {
@@ -151,14 +154,14 @@ U.Player.prototype.die = function (reason) {
 };
 
 U.Player.prototype.attack = function (heavy) {
-  var chain = U.ATK[this.who], last = chain.length - 1;
+  var chain = U.ATK[this.who], last = this.who === 'gildong' ? 2 : chain.length - 1;
   var now;
   // 콤보 윈도우가 살아 있고 아직 피니셔가 아니면 다음 단계로, 아니면 처음(백스핀)으로
   if (this.who === 'uchi') {
     if (heavy) now = 1;                                    // 강공격(A) = 곧장 코크스크류 슬램
     else now = (this.comboWin > 0 && this.combo < last) ? this.combo + 1 : 0;
   } else {
-    now = heavy ? Math.min(last, 2) : ((this.comboWin > 0 && this.combo < last) ? this.combo + 1 : 0);
+    now = heavy ? 3 : ((this.comboWin > 0 && this.combo < last) ? this.combo + 1 : 0);   // 강공격 = 갈래 화살
   }
   this.combo = now;
   this.atkIdx = now;
@@ -178,13 +181,8 @@ U.Player.prototype.attack = function (heavy) {
 
 U.Player.prototype.spawnHit = function () {
   var d = U.ATK[this.who][this.atkIdx];
-  if (this.who === 'gildong') {           // 길동 — 화살 발사
-    this.g.projectiles.push(new U.Arrow(this.x + this.w / 2 + this.face * 14, this.y + this.h * .35,
-      this.face * 560, -12, d.dmg * this.dmgMul(), 'player'));
-    U.audio.sfx('bow');
-    U.fx.spawn(this.x + this.w / 2 + this.face * 16, this.y + this.h * .35, 5,
-      { col: '#e8dcb8', spd: 130, life: .2, ang: this.face > 0 ? 0 : Math.PI, spread: .7 });
-    U.camera.kick(1.5);
+  if (this.who === 'gildong') {           // 길동 — 화살 발사 (자동 조준 + 깊이 추적)
+    this.fireArrows(!!d.fan, d);
     return;
   }
   var reach = d.reach * U.S * 1.25;   // 확대 배율 + 판정 확장
@@ -211,7 +209,7 @@ U.Player.prototype.spawnHit = function () {
     this.g.hits.push(new U.Hit({
       x: cxp - reach - 4, y: this.y - 6 * U.S, w: reach * 2 + 8, h: (d.height || 58) * U.S,
       dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
-      life: .16, stun: d.stun, pierce: 99, z: this.z, ztol: .6
+      life: .16, stun: d.stun, pierce: 99, z: this.z, ztol: .6, brk: true
     }));
     U.fx.slash(cxp, cyp, this.face, this.magiTier() >= 2 ? col : 'rgba(255,245,235,.95)', 1.6, { arc: 1.1, z: this.z });
     U.fx.shock(cxp, fy, this.z);       // 붉은 충격파 (레퍼런스의 붉은 폭발)
@@ -253,7 +251,7 @@ U.Player.prototype.spawnThrust = function (n, d) {
     w: reach, h: 20 * U.S,
     dmg: (final ? d.dmgFinal : d.dmg) * this.dmgMul(),
     kb: final ? d.kbFinal : d.kb, dir: this.face, owner: 'player',
-    life: .10, stun: final ? .3 : d.stun, pierce: 99, z: this.z, ztol: .4
+    life: .10, stun: final ? .3 : d.stun, pierce: 99, z: this.z, ztol: .4, brk: final
   }));
   var col = this.magiTier() >= 2 ? 'rgba(230,150,240,.95)' : 'rgba(255,255,255,.92)';
   U.fx.streak(this.x + this.w / 2 + this.face * (10 + n * 6), cyp, this.face, 46 + n * 12, col);
@@ -261,6 +259,115 @@ U.Player.prototype.spawnThrust = function (n, d) {
   U.camera.kick(final ? 4 : 1.5);
   U.audio.sfx(final ? 'slash3' : 'slash1');
   if (final) { U.fx.stop(.05); U.fx.slash(this.x + this.w / 2 + this.face * 22, cyp, this.face, col, 1.2, { z: this.z }); }
+};
+
+
+/* ── 길동 조준 ─────────────────────────────────────────────
+   예전 버그: 화살이 깊이(z)를 모르고 항상 맨 앞줄(z=0)로만 날아가
+   안쪽에 선 적은 절대 맞지 않았고, 수평으로만 날아 방향을 잡기 어려웠다.
+   고침: ① 쏘는 사람의 깊이에서 출발 ② 바라보는 쪽의 가장 가까운 적을 자동 조준
+         (거리 + 깊이 차이로 점수) ③ 화살이 날아가며 표적의 깊이로 슬며시 이동 */
+U.Player.prototype.aimTarget = function () {
+  var best = null, bs = 1e9, cx = this.x + this.w / 2, es = this.g.enemies;
+  for (var i = 0; i < es.length; i++) {
+    var e = es[i];
+    if (e.dead || e.gone || e.w === undefined) continue;
+    var dx = ((e.x + e.w / 2) - cx) * this.face;
+    if (dx < -10 || dx > 380) continue;
+    var dz = Math.abs((e.z || 0) - this.z);
+    if (dz > .8) continue;
+    var sc = dx + dz * 150;
+    if (sc < bs) { bs = sc; best = e; }
+  }
+  return best;
+};
+U.Player.prototype.aimVy = function (t, sx, sy, spd) {
+  if (!t) return -12;
+  var tx = t.x + t.w / 2, ty = t.y + t.h * .45;
+  var T = Math.max(.08, Math.abs(tx - sx) / spd);
+  return U.clamp((ty - sy) / T - 19 * T, -260, 260);        // 중력(38) 보정
+};
+U.Player.prototype.fireArrows = function (fan, d) {
+  var face = this.face, sx = this.x + this.w / 2 + face * 14, sy = this.y + this.h * .35;
+  var spd = 560, mul = this.dmgMul(), t = this.aimTarget();
+  var vy0 = this.aimVy(t, sx, sy, spd), tz = t ? (t.z || 0) : undefined;
+  if (fan) {
+    // 갈래 화살 — 세 줄(앞·가운데·뒤 깊이)로 퍼져 날아가 여러 적을 한꺼번에 노린다
+    var angs = [-.2, 0, .2], lanes = [-.34, 0, .34];
+    for (var i = 0; i < 3; i++) {
+      var z0 = U.clamp((tz !== undefined ? tz : this.z) + lanes[i], 0, 1);
+      this.g.projectiles.push(new U.Arrow(sx, sy, face * spd, vy0 + angs[i] * spd, d.dmg * mul,
+        'player', 'arrow', this.z, { zt: z0 }));
+    }
+    U.fx.ring(sx, sy, { z: this.z, r0: 4, r1: 26, life: .25, col: 'rgba(255,240,190,.85)', lw: 2 });
+    U.audio.sfx('bow'); U.audio.sfx('arrow');
+    U.camera.kick(2.5);
+  } else {
+    var heavy = this.atkIdx === 2;                  // 3타째는 두 명을 꿰뚫는다
+    this.g.projectiles.push(new U.Arrow(sx, sy, face * spd, vy0, d.dmg * mul, 'player', 'arrow',
+      this.z, { zt: tz, pierce: heavy ? 2 : 1 }));
+    U.audio.sfx('bow');
+    U.camera.kick(1.5);
+  }
+  U.fx.spawn(sx + face * 2, sy, 5, { col: '#e8dcb8', spd: 130, life: .2, ang: face > 0 ? 0 : Math.PI, spread: .7, z: this.z });
+};
+
+/* ── 광역 스킬 [D] ──────────────────────────────────────────
+   우치 = 칠성검진(七星劍陣): 일곱 줄기 빛기둥이 가운데부터 바깥으로 내리꽂힌다. 깊이 무관 광역, 방패 파괴.
+   길동 = 화살비: 전방 넓은 구역에 화살이 쏟아진다. 위에서 내려오므로 방패를 무시한다. */
+U.Player.prototype.skill = function () {
+  if (this.dead) return;
+  if (this.skCd > 0) {
+    U.audio.sfx('cancel');
+    U.fx.text(this.x + 6, this.y - 14, '스킬 준비 ' + Math.ceil(this.skCd) + '초', '#9fb8d8');
+    return;
+  }
+  if (this.who === 'uchi') this.skillUchi(); else this.skillGildong();
+};
+U.Player.prototype.skillUchi = function () {
+  var s = this.g.save;
+  if (s.magi > 90) { U.audio.sfx('warn'); U.fx.text(this.x + 6, this.y - 14, '마기가 너무 높다', '#c98ad8'); return; }
+  this.addMagi(8);
+  this.skCd = U.SKILL.uchi.cd;
+  this.setState('atk3'); this.atkIdx = 1; this.magiMove = true;
+  this.iframe = Math.max(this.iframe, .55);
+  U.audio.sfx('magi'); U.camera.kick(5); U.fx.bang('#9fd0ff', .09);
+  U.fx.text(this.x + 6, this.y - 18, '칠성검진', '#bfe0ff');
+  var g = this.g, self = this, mul = this.dmgMul();
+  var cx = this.x + this.w / 2, fy = this.y + this.h;
+  var order = [0, 1, -1, 2, -2, 3, -3];
+  for (var i = 0; i < order.length; i++) (function (k, i) {
+    g.after(i * .06, function () {
+      var px = cx + k * 38 + (k === 0 ? 0 : self.face * 10);
+      g.hits.push(new U.Hit({
+        x: px - 26, y: fy - 100, w: 52, h: 112, dmg: U.SKILL.uchi.dmg * mul, kb: 210,
+        dir: k === 0 ? self.face : U.sign(k), owner: 'player', life: .14, stun: .45,
+        pierce: 99, z: self.z, ztol: 1.0, brk: true
+      }));
+      U.fx.pillar(px, fy, self.z, self.magiTier() >= 2 ? 'rgba(220,150,255,.9)' : 'rgba(170,215,255,.9)', 150);
+      U.fx.spawn(px, fy - 4, 6, { col: '#e8f4ff', spd: 150, life: .4, grav: 120, size: 2, z: self.z });
+      U.audio.sfx(i % 2 ? 'slash2' : 'slash3'); U.camera.kick(3);
+    });
+  })(order[i], i);
+};
+U.Player.prototype.skillGildong = function () {
+  this.skCd = U.SKILL.gildong.cd;
+  this.setState('atk3'); this.atkIdx = 2; this.magiMove = true;
+  this.rainT = 1.5; this.rainAcc = 0;
+  this.rainX = this.x + this.w / 2 + this.face * 150;
+  U.audio.sfx('bow'); U.audio.sfx('warn'); U.camera.kick(3);
+  U.fx.text(this.x + 6, this.y - 18, '화살비', '#ffe8a8');
+  U.fx.ring(this.rainX, this.y + this.h, { z: this.z, r0: 10, r1: 130, life: .6, col: 'rgba(255,230,160,.6)', lw: 2, flat: .4 });
+};
+U.Player.prototype.tickRain = function (dt) {
+  if (this.rainT <= 0) return;
+  this.rainT -= dt; this.rainAcc += dt;
+  while (this.rainAcc > .045) {
+    this.rainAcc -= .045;
+    var x = this.rainX + (Math.random() * 2 - 1) * 130;
+    this.g.projectiles.push(new U.Arrow(x, this.y - 190 - Math.random() * 60, 0, 420 + Math.random() * 90,
+      U.SKILL.gildong.dmg * this.dmgMul(), 'player', 'arrow', Math.random(), { top: true }));
+  }
 };
 
 U.Player.prototype.magiBurst = function () {
@@ -272,7 +379,7 @@ U.Player.prototype.magiBurst = function () {
   this.g.hits.push(new U.Hit({
     x: this.x - 60, y: this.y - 18, w: 138, h: 66,
     dmg: 26 * this.dmgMul(), kb: 240, dir: this.face, owner: 'player',
-    life: .16, stun: .5, pierce: 99, z: this.z, ztol: .55   // 광역기는 깊이 판정도 넓다
+    life: .16, stun: .5, pierce: 99, z: this.z, ztol: .55, brk: true   // 광역기는 깊이 판정도 넓다
   }));
   U.fx.spawn(this.x + 6, this.y + 12, 26, { col: '#6B2D5C', spd: 190, life: .55, grav: 40 });
   U.fx.spawn(this.x + 6, this.y + 12, 12, { col: '#3FBFA0', spd: 150, life: .45, grav: 20 });
@@ -292,6 +399,8 @@ U.Player.prototype.update = function (dt, w) {
   if (this.coyote > 0) this.coyote -= dt;
   if (this.jumpBuf > 0) this.jumpBuf -= dt;
   if (this.healCd > 0) this.healCd -= dt;
+  if (this.skCd > 0) this.skCd -= dt;
+  this.tickRain(dt);
 
   // 마기 흑단계 — 지속 피해
   if (this.magiTier() === 3 && !this.dead) {
@@ -355,6 +464,7 @@ U.Player.prototype.update = function (dt, w) {
     } else if (In.hit('atk')) { this.attack(false); this.spawnHitPending = true; }
     else if (In.hit('heavy')) { this.attack(true); this.spawnHitPending = true; }
     else if (In.hit('magi')) { this.magiBurst(); }
+    else if (In.hit('skill')) { this.skill(); }        // [D] 광역 스킬
     else if (In.hit('use')) { this.heal(); }          // [E] 회복 스킬
     else if (In.hit('wire')) {
       var an = w.nearestAnchor(this.x + this.w / 2, this.y, this.face);
@@ -485,31 +595,42 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
 };
 
 // ───────────────────────────────────────────── 투사체
-U.Arrow = function (x, y, vx, vy, dmg, owner, kind, z) {
+U.Arrow = function (x, y, vx, vy, dmg, owner, kind, z, opt) {
+  opt = opt || {};
   this.x = x; this.y = y; this.w = 6; this.h = 3;
   this.vx = vx; this.vy = vy; this.dmg = dmg; this.owner = owner;
   this.life = 3.4; this.kind = kind || 'arrow'; this.dead = false;
   this.z = z || 0;                 // 쏜 사람의 깊이대를 따라 날아간다
+  this.zt = opt.zt;                // 날아가며 이 깊이대로 서서히 옮겨간다(표적 추적)
+  this.pierce = opt.pierce || 1;   // 관통 수
+  this.hitList = [];
+  this.top = !!opt.top;            // 위에서 떨어지는 화살 — 방패를 무시한다
 };
 U.Arrow.prototype.update = function (dt, w, g) {
   this.life -= dt;
   if (this.kind === 'arrow') this.vy += (this.owner === 'player' ? 38 : 240) * dt;
+  if (this.zt !== undefined) this.z += U.clamp(this.zt - this.z, -1.4 * dt, 1.4 * dt);
   this.x += this.vx * dt; this.y += this.vy * dt;
   if (this.life <= 0) this.dead = true;
   if (w.solidAt(this.x, this.y)) {
     this.dead = true;
-    U.fx.spawn(this.x, this.y, 4, { col: '#9a8a7a', spd: 60, life: .25 });
+    U.fx.spawn(this.x, this.y, 4, { col: '#9a8a7a', spd: 60, life: .25, z: this.z });
+    return;
   }
   var box = { x: this.x - 6, y: this.y - 6, w: 14, h: 13 };   // 명중 판정도 넉넉히
   if (this.owner === 'player') {
     for (var i = 0; i < g.enemies.length; i++) {
       var e = g.enemies[i];
-      if (e.dead) continue;
-      if (U.aabb(box, e) && U.zHit(this, e)) { e.hurt(this.dmg, U.sign(this.vx), .18); this.dead = true; break; }
+      if (e.dead || this.hitList.indexOf(e) >= 0) continue;
+      if (U.aabb(box, e) && U.zHit(this, e, .45)) {
+        this.hitList.push(e);
+        e.hurt(this.dmg, this.top ? 0 : U.sign(this.vx), .18);
+        if (--this.pierce <= 0) { this.dead = true; break; }
+      }
     }
   } else {
     if (!g.player.dead && U.aabb(box, g.player) && U.zHit(this, g.player)) {
-      var r = g.player.hurt(this.dmg, U.sign(this.vx));
+      var r = g.player.hurt(this.dmg, U.sign(this.vx), this.status);
       if (r) this.dead = true;
     }
   }
@@ -539,11 +660,35 @@ U.Arrow.prototype.draw = function (ctx, cx, cy) {
 };
 
 // ───────────────────────────────────────────── 적
+/* 공격 패턴표 — cat: close 근접 · gap 거리 좁히기 · far 원거리
+   wind = 예고 시간(이 동안 머리 위에 표식이 뜬다), dur = 전체 시간, tele = 예고 색.
+   어떤 적이 어떤 패턴을 쓰는지는 data.js 의 U.ENEMY[종류].moves 에 [이름, 가중치] 로 적혀 있다. */
+U.EMOVE = {
+  slash:  { cat: 'close', anim: 'atk1', tele: '#ff5060' },
+  combo:  { cat: 'close', anim: 'atk1', wind: .30, dur: .95, tele: '#ff5060' },
+  combo3: { cat: 'close', anim: 'atk1', wind: .28, dur: 1.45, tele: '#ff3050' },
+  bash:   { cat: 'close', anim: 'atk1', wind: .36, dur: .72, tele: '#ffc040' },
+  slam:   { cat: 'close', anim: 'atk1', wind: .60, dur: 1.0, tele: '#ff2040' },
+  dash:   { cat: 'gap',   anim: 'atk1', wind: .42, dur: .90, tele: '#ffa040' },
+  leap:   { cat: 'gap',   anim: 'atk1', wind: .50, dur: 1.15, tele: '#ff4060' },
+  shot:   { cat: 'far',   anim: 'cast', tele: '#ffe080' },
+  rapid:  { cat: 'far',   anim: 'cast', wind: .38, dur: 1.15, tele: '#ffe080' },
+  volley: { cat: 'far',   anim: 'cast', wind: .55, dur: 1.0, tele: '#ffb040' },
+  rain:   { cat: 'far',   anim: 'cast', wind: .50, dur: 1.5, tele: '#ff7040' },
+  curse:  { cat: 'far',   anim: 'cast', tele: '#c070ff' },
+  curse3: { cat: 'far',   anim: 'cast', wind: .60, dur: 1.15, tele: '#c070ff' },
+  nova:   { cat: 'close', anim: 'cast', wind: .75, dur: 1.25, tele: '#d060ff' },
+  frost:  { cat: 'far',   anim: 'cast', wind: .65, dur: 1.1, tele: '#8fe0ff' },     // 빙결 탄
+  icenova:{ cat: 'close', anim: 'cast', wind: .80, dur: 1.3, tele: '#8fe0ff' },     // 빙결 파동
+  rend:   { cat: 'close', anim: 'atk1', wind: .55, dur: .95, tele: '#ff2020' },     // 중상 일격
+  rendleap:{ cat: 'gap',  anim: 'atk1', wind: .55, dur: 1.2, tele: '#ff2020' }      // 중상 도약
+};
+
 U.Enemy = function (g, type, x, y) {
   this.g = g; this.type = type;
   var d = U.ENEMY[type];
   this.d = d;
-  this.spr = U.sprites[d.sprite];
+  this.spr = U.sprites[d.sprite] || U.sprites.mob_sword;
   this.x = x; this.y = y; this.w = (d.w || 12) * U.S; this.h = (d.h || 26) * U.S;
   this.vx = 0; this.vy = 0; this.face = -1;
   this.hp = d.hp * (1 + g.save.chapter * .12); this.hpMax = this.hp;
@@ -551,14 +696,60 @@ U.Enemy = function (g, type, x, y) {
   this.cd = Math.random() * 1.2; this.stun = 0; this.dead = false;
   this.homeX = x; this.alert = 0;
   this.z = 0.15 + Math.random() * 0.7;    // 적마다 다른 깊이대에 선다
+  this.mv = null; this.shieldHp = d.shield || 0; this.shieldBroken = false; this.blockT = 0;
 };
 
-U.Enemy.prototype.hurt = function (dmg, dir, stun) {
+/* ── 방패 ─────────────────────────────────────────────
+   정면에서 오는 평타·화살은 방패가 받는다(피해 8%). 깨는 법:
+   ① 강공격·돌진 찌르기 마지막 타·광역기(brk) ② 패링 ③ 뒤로 돌아가 치기 ④ 위에서 떨어지는 화살비 */
+U.Enemy.prototype.shieldUp = function (dir) {
+  if (!this.d.shield || this.shieldBroken || this.dead || this.stun > 0 || !dir) return false;
+  // 공격을 내지르는 순간에는 방패가 열린다 — 그 틈이 반격 기회
+  if (this.mv && this.t > this.wind - .05 && this.t < this.wind + .30) return false;
+  return dir === -this.face;
+};
+U.Enemy.prototype.breakShield = function () {
+  if (this.shieldBroken) return;
+  this.shieldBroken = true; this.shieldHp = 0;
+  this.stun = Math.max(this.stun, .9); this.mv = null; this.state = 'hurt'; this.t = 0;
+  U.audio.sfx('parry'); U.fx.stop(.08); U.camera.kick(4);
+  var fx = this.x + this.w / 2 + this.face * this.w * .5, fy = this.y + this.h * .45;
+  U.fx.spawn(fx, fy, 14, { col: '#9cb8e0', spd: 170, life: .5, z: this.z, size: 2 });
+  U.fx.ring(fx, fy, { z: this.z, r0: 4, r1: 30, life: .3, col: 'rgba(200,225,255,.9)', lw: 3 });
+  U.fx.text(this.x + 6, this.y - 12, '방패 파괴!', '#bfe0ff');
+};
+
+U.Enemy.prototype.hurt = function (dmg, dir, stun, opt) {
   if (this.dead) return;
+  opt = opt || {};
+  var d = this.d;
+  if (d.shield && !this.shieldBroken) {
+    if (this.shieldUp(dir)) {
+      if (opt.brk) { this.breakShield(); dmg *= .6; }
+      else {
+        this.shieldHp -= dmg; this.blockT = .18;
+        U.audio.sfx('clang'); U.camera.kick(1.5);
+        var bx = this.x + this.w / 2 + this.face * this.w * .55, by = this.y + this.h * .42;
+        U.fx.spawn(bx, by, 7, { col: '#e6f0ff', spd: 130, life: .22, z: this.z, size: 2,
+          ang: this.face > 0 ? 0 : Math.PI, spread: 1.4 });
+        U.fx.text(this.x + 6, this.y - 6, '막힘', '#cfe0ff');
+        this.vx = dir * 45;
+        if (this.shieldHp <= 0) this.breakShield();
+        else {
+          this.hp -= dmg * .08;
+          if (this.hp <= 0) this.kill();
+          return;
+        }
+      }
+    }
+  }
+  // 방패병의 등 뒤 — 약점
+  if (d.shield && dir && dir === this.face) { dmg *= 1.25; U.fx.text(this.x + 6, this.y - 18, '배후!', '#ffd080'); }
   this.hp -= dmg;
   this.stun = stun || .25;
-  this.vx = dir * (this.d.heavy ? 40 : 120);
-  if (!this.d.heavy) this.vy = -60;
+  this.mv = null;
+  this.vx = dir * (d.heavy ? 40 : 120);
+  if (!d.heavy) this.vy = -60;
   this.state = 'hurt'; this.t = 0; this.ft = 0;
   this.alert = 6;
   U.audio.sfx('hit'); U.fx.stop(.06); U.camera.kick(3);
@@ -574,11 +765,202 @@ U.Enemy.prototype.hurt = function (dmg, dir, stun) {
 };
 
 U.Enemy.prototype.kill = function () {
-  this.dead = true; this.state = 'death'; this.t = 0; this.ft = 0;
+  this.dead = true; this.state = 'death'; this.t = 0; this.ft = 0; this.mv = null;
   U.audio.sfx('die');
   if (this.type !== 'yomul') U.audio.sfx('scream_die');
   U.fx.spawn(this.x + 6, this.y + 12, 14, { col: '#2a2030', spd: 120, life: .6, grav: 60 });
   this.g.onKill(this);
+};
+
+/* ── 패턴 선택 ─────────────────────────────────────────── */
+U.Enemy.prototype.pickMove = function (cat) {
+  var list = this.d.moves || [[this.d.ranged ? (this.type === 'mage' ? 'curse' : 'shot') : 'slash', 1]];
+  var pool = [], tot = 0, i;
+  for (i = 0; i < list.length; i++) {
+    var m = U.EMOVE[list[i][0]];
+    if (!m || m.cat !== cat) continue;
+    pool.push(list[i]); tot += list[i][1];
+  }
+  if (!pool.length) return null;
+  var r = Math.random() * tot;
+  for (i = 0; i < pool.length; i++) { r -= pool[i][1]; if (r <= 0) return pool[i][0]; }
+  return pool[0][0];
+};
+U.Enemy.prototype.nextCd = function () {
+  // 장이 깊어질수록 공격 간격이 짧아진다
+  return this.d.cd * (0.7 + Math.random() * .7) * (1 - Math.min(.3, this.g.save.chapter * .06));
+};
+U.Enemy.prototype.beginMove = function (name) {
+  var m = U.EMOVE[name], d = this.d;
+  this.mv = name; this.mvd = m;
+  this.state = m.anim; this.t = 0; this.ft = 0; this.attacked = false; this.step = 0; this.landed = false;
+  this.wind = m.wind || d.wind; this.mdur = m.dur || d.dur;
+  if (m.anim === 'cast') U.audio.sfx(this.type === 'mage' || this.type === 'frost' ? 'talis' : 'bow');
+  else if (m.cat === 'gap') U.audio.sfx('dash');
+};
+
+U.Enemy.prototype.meleeHit = function (mul, reach, kb, o) {
+  o = o || {};
+  var d = this.d, R = reach || d.reach * U.S;
+  this.g.hits.push(new U.Hit({
+    x: this.face > 0 ? this.x + this.w - 2 : this.x + 2 - R,
+    y: this.y + 4, w: R, h: (o.h || 20) * U.S,
+    dmg: d.dmg * mul, kb: kb || 120, dir: this.face, owner: 'enemy', life: o.life || .10,
+    z: this.z, ztol: o.ztol || U.ZTOL, stun: o.stun
+  }));
+  if (o.quiet) return;
+  U.audio.sfx(o.sfx || 'slash1');
+  U.fx.slash(this.x + 6 + this.face * 12, this.y + 12, this.face, o.col || 'rgba(255,180,180,.75)', o.size || 1, { z: this.z });
+};
+U.Enemy.prototype.areaHit = function (mul, pad, kb, tol) {
+  this.g.hits.push(new U.Hit({
+    x: this.x - pad, y: this.y - 10, w: this.w + pad * 2, h: this.h + 16,
+    dmg: this.d.dmg * mul, kb: kb || 220, dir: this.face, owner: 'enemy', life: .13,
+    z: this.z, ztol: tol || .5
+  }));
+};
+U.Enemy.prototype.fireAt = function (p, spd, lift, kind, off) {
+  var sx = this.x + this.w / 2 + this.face * 8, sy = this.y + 14;
+  var a = Math.atan2((p.y + p.h * .4) - sy, (p.x + p.w / 2) - sx) + (off || 0);
+  var curse = kind !== 'arrow';
+  var ar = new U.Arrow(sx, sy, Math.cos(a) * spd, curse ? Math.sin(a) * spd : Math.sin(a) * spd * .35 + lift,
+    this.d.dmg, 'enemy', kind, this.z, { zt: p.z });
+  if (this.d.onHitStatus) ar.status = this.d.onHitStatus;
+  this.g.projectiles.push(ar);
+  return ar;
+};
+
+/* ── 패턴 실행 ─────────────────────────────────────────── */
+U.Enemy.prototype.tickMove = function (dt, w, g, p) {
+  var mv = this.mv, t = this.t, wd = this.wind, f = this.face, d = this.d, self = this, nhit, last;
+  switch (mv) {
+    case 'slash':
+      this.vx *= .88;
+      if (!this.attacked && t > wd) { this.attacked = true; this.meleeHit(1); }
+      break;
+    case 'combo': case 'combo3':
+      this.vx *= .9;
+      nhit = mv === 'combo' ? 2 : 3;
+      if (this.step < nhit && t > wd + this.step * .30) {
+        this.face = U.sign((p.x + p.w / 2) - (this.x + this.w / 2)) || this.face;   // 연타 사이에 다시 조준
+        last = this.step === nhit - 1;
+        this.meleeHit(last ? 1.3 : .75, 0, last ? 240 : 100);
+        this.vx = this.face * 95;
+        this.step++;
+      }
+      break;
+    case 'bash':
+      this.vx *= .9;
+      if (!this.attacked && t > wd) {
+        this.attacked = true; this.vx = f * 190;
+        this.meleeHit(.85, d.reach * U.S * .9, 300, { stun: .5, col: 'rgba(255,225,130,.85)', sfx: 'clang' });
+      }
+      break;
+    case 'slam':
+      this.vx *= .9;
+      if (!this.attacked && t > wd) {
+        this.attacked = true; this.areaHit(1.5, 36, 270);
+        U.fx.shock(this.x + this.w / 2, this.y + this.h, this.z); U.camera.kick(4); U.audio.sfx('slash3');
+      }
+      break;
+    case 'rend':
+      this.vx *= .9;
+      if (!this.attacked && t > wd) {
+        this.attacked = true;
+        this.meleeHit(1.25, d.reach * U.S * 1.15, 220, { col: 'rgba(255,60,60,.9)', size: 1.3, sfx: 'slash3' });
+        this.g.hits[this.g.hits.length - 1].status = 'maim';
+      }
+      break;
+    case 'dash':
+      if (t < wd) this.vx *= .8;
+      else if (t < wd + .26) {
+        if (!this.attacked) { this.attacked = true; U.audio.sfx('slash2'); }
+        this.vx = f * 360;
+        this.dashT = (this.dashT || 0) - dt;
+        if (this.dashT <= 0) { this.dashT = .07; this.meleeHit(1.1, 0, 170, { life: .08, ztol: .38, quiet: true }); }
+      } else this.vx *= .85;
+      break;
+    case 'leap': case 'rendleap':
+      if (t < wd) this.vx *= .8;
+      else if (!this.attacked) {
+        this.attacked = true;
+        var dx = (p.x + p.w / 2) - (this.x + this.w / 2);
+        this.vy = -330; this.vx = U.clamp(dx * 1.5, -280, 280); this.face = U.sign(dx) || f;
+        this.airT = 0; U.audio.sfx('jump');
+      } else {
+        this.airT += dt;
+        if (this.onGround && this.airT > .15 && !this.landed) {
+          this.landed = true; this.vx = 0;
+          this.areaHit(mv === 'leap' ? 1.35 : 1.2, 30, 240);
+          if (mv === 'rendleap') g.hits[g.hits.length - 1].status = 'maim';
+          U.fx.shock(this.x + this.w / 2, this.y + this.h, this.z); U.camera.kick(4);
+          U.audio.sfx('land'); U.audio.sfx('slash3');
+        }
+      }
+      break;
+    case 'shot':
+      if (!this.attacked && t > wd) { this.attacked = true; this.fireAt(p, 260, -40, 'arrow'); }
+      break;
+    case 'rapid':
+      if (this.step < 3 && t > wd + this.step * .2) { this.fireAt(p, 310, -20, 'arrow'); U.audio.sfx('bow'); this.step++; }
+      break;
+    case 'volley':
+      if (!this.attacked && t > wd) {
+        this.attacked = true;
+        for (var k = -1; k <= 1; k++) this.fireAt(p, 250, -30, 'arrow', k * .24);
+        U.audio.sfx('arrow');
+      }
+      break;
+    case 'rain':
+      if (!this.attacked && t > wd) {
+        this.attacked = true;
+        var tx = p.x + p.w / 2, pz = p.z, gy = p.y + p.h;
+        for (var q = 0; q < 5; q++) (function (q) {
+          var ax = tx + (q - 2) * 30 + (Math.random() * 10 - 5);
+          U.fx.ring(ax, gy, { z: pz, r0: 2, r1: 14, life: .7, col: 'rgba(255,120,60,.8)', lw: 2, flat: .4 });  // 낙하 예고
+          g.after(.55 + q * .14, function () {
+            g.projectiles.push(new U.Arrow(ax, p.y - 200, 0, 380, d.dmg, 'enemy', 'arrow', pz, { top: true }));
+          });
+        })(q);
+        U.audio.sfx('warn');
+      }
+      break;
+    case 'curse':
+      if (!this.attacked && t > wd) { this.attacked = true; this.fireAt(p, 150, 0, 'curse'); }
+      break;
+    case 'curse3':
+      if (!this.attacked && t > wd) {
+        this.attacked = true;
+        for (var c = -1; c <= 1; c++) this.fireAt(p, 140, 0, 'curse', c * .3);
+      }
+      break;
+    case 'frost':
+      if (!this.attacked && t > wd) {
+        this.attacked = true;
+        var fa = this.fireAt(p, 175, 0, 'frost'); fa.status = 'freeze';
+      }
+      break;
+    case 'nova':
+      if (!this.attacked && t > wd) {
+        this.attacked = true; this.areaHit(1.2, 56, 230, .6);
+        var ox = this.x + this.w / 2, oy = this.y + this.h * .6;
+        U.fx.ring(ox, oy, { z: this.z, r0: 8, r1: 74, life: .45, col: 'rgba(210,90,255,.9)', lw: 4, flat: .6 });
+        U.fx.spawn(ox, oy, 14, { col: '#b050e0', spd: 170, life: .45, z: this.z });
+        U.camera.kick(3); U.audio.sfx('magi');
+      }
+      break;
+    case 'icenova':
+      if (!this.attacked && t > wd) {
+        this.attacked = true; this.areaHit(1.1, 62, 160, .6);
+        this.g.hits[this.g.hits.length - 1].status = 'freeze';
+        var ix = this.x + this.w / 2, iy = this.y + this.h * .6;
+        U.fx.ring(ix, iy, { z: this.z, r0: 8, r1: 84, life: .5, col: 'rgba(150,230,255,.95)', lw: 4, flat: .6 });
+        U.fx.spawn(ix, iy, 16, { col: '#cfeeff', spd: 180, life: .5, z: this.z });
+        U.camera.kick(3); U.audio.sfx('clang'); U.audio.sfx('magi');
+      }
+      break;
+  }
+  if (t > this.mdur) { this.mv = null; this.state = 'idle'; }
 };
 
 U.Enemy.prototype.update = function (dt, w, g) {
@@ -587,6 +969,7 @@ U.Enemy.prototype.update = function (dt, w, g) {
   if (this.cd > 0) this.cd -= dt;
   if (this.alert > 0) this.alert -= dt;
   if (this.voiceCd > 0) this.voiceCd -= dt;
+  if (this.blockT > 0) this.blockT -= dt;
 
   if (this.dead) {
     this.vx *= .88; this.vy += U.GRAV * dt; w.move(this, dt);
@@ -610,19 +993,40 @@ U.Enemy.prototype.update = function (dt, w, g) {
   }
 
   if (this.stun <= 0 && this.state !== 'atk1' && this.state !== 'cast') {
+    this.mv = null;
     if (this.alert > 0) {
       this.face = U.sign(dx) || this.face;
-      if (dist > d.range) {
+      if (d.ranged) {
+        if (dist > d.range) {
+          this.vx = U.lerp(this.vx, this.face * d.speed, 8 * dt);
+          this.state = 'walk';
+        } else if (dist < d.range * .38 && this.cd > 0) {
+          // 너무 가까우면 뒤로 물러나 거리를 벌린다
+          this.vx = U.lerp(this.vx, -this.face * d.speed * .9, 8 * dt);
+          this.state = 'walk';
+        } else {
+          this.vx = U.lerp(this.vx, 0, 12 * dt);
+          this.state = 'idle';
+          if (this.cd <= 0) {
+            var rm = (dist < d.range * .45 ? this.pickMove('close') : null) || this.pickMove('far') || 'shot';
+            this.cd = this.nextCd();
+            this.beginMove(rm);
+          }
+        }
+      } else if (dist > d.range) {
         this.vx = U.lerp(this.vx, this.face * d.speed, 8 * dt);
         this.state = 'walk';
+        if (this.cd <= 0 && dist < d.range + 190 && Math.abs(dz) < .3) {
+          var gm = this.pickMove('gap');
+          if (gm && Math.random() < .55) { this.cd = this.nextCd(); this.beginMove(gm); }
+          else this.cd = .35;                       // 이번엔 쓰지 않고 잠시 뒤 다시 본다
+        }
       } else {
         this.vx = U.lerp(this.vx, 0, 12 * dt);
         this.state = 'idle';
         if (this.cd <= 0) {
-          this.cd = d.cd * (0.7 + Math.random() * .7);
-          this.state = d.ranged ? 'cast' : 'atk1';
-          this.t = 0; this.ft = 0; this.attacked = false;
-          if (d.ranged) U.audio.sfx(this.type === 'mage' ? 'talis' : 'bow');
+          this.cd = this.nextCd();
+          this.beginMove(this.pickMove('close') || 'slash');
         }
       }
     } else {
@@ -638,26 +1042,8 @@ U.Enemy.prototype.update = function (dt, w, g) {
   }
 
   // 공격 실행
-  if (this.state === 'atk1' && !this.attacked && this.t > d.wind) {
-    this.attacked = true;
-    g.hits.push(new U.Hit({
-      x: this.face > 0 ? this.x + this.w : this.x - d.reach * U.S,
-      y: this.y + 4, w: d.reach * U.S, h: 20 * U.S,
-      dmg: d.dmg, kb: 120, dir: this.face, owner: 'enemy', life: .10, z: this.z
-    }));
-    U.audio.sfx('slash1');
-    U.fx.slash(this.x + 6 + this.face * 12, this.y + 12, this.face, 'rgba(255,180,180,.75)');
-  }
-  if (this.state === 'cast' && !this.attacked && this.t > d.wind) {
-    this.attacked = true;
-    var k = this.type === 'mage' ? 'curse' : 'arrow';
-    var sp = this.type === 'mage' ? 150 : 260;
-    var ang = Math.atan2((p.y + 10) - (this.y + 10), (p.x + 6) - (this.x + 6));
-    g.projectiles.push(new U.Arrow(this.x + 6 + this.face * 8, this.y + 10,
-      Math.cos(ang) * sp, this.type === 'mage' ? Math.sin(ang) * sp : -40,
-      d.dmg, 'enemy', k, this.z));
-  }
-  if ((this.state === 'atk1' || this.state === 'cast') && this.t > d.dur) this.state = 'idle';
+  if (this.mv && (this.state === 'atk1' || this.state === 'cast')) this.tickMove(dt, w, g, p);
+  else if (this.state === 'atk1' || this.state === 'cast') this.state = 'idle';
   if (this.state === 'hurt' && this.t > .3 && this.stun <= 0) this.state = 'idle';
 
   this.vy += U.GRAV * dt;
@@ -710,23 +1096,54 @@ U.Enemy.prototype.animate = function (dt) {
 
 U.Enemy.prototype.draw = function (ctx, cx, cy) {
   if (!this.dead) U.drawShadow(ctx, this, cx, cy);
-  var cy0 = cy;
+  var cy0 = cy, d = this.d;
   cy += this.z * U.DEPTH;
   var sc = U.zsc(this.z), D = U.DRAW * sc;
   var x = this.x + this.w / 2 - D / 2 - cx, y = this.y + this.h - D + 4 * U.S * sc - cy;
-  if (this.state === 'atk1' && !this.attacked) {   // 공격 예고 — 붉은 깜빡임
-    ctx.save(); ctx.globalAlpha = .4 + Math.sin(this.t * 40) * .3;
-    ctx.fillStyle = '#ff5060';
-    ctx.fillRect(x + 20, y + 10, 8, 2); ctx.restore();
-  }
+  if (this.frozen > 0) { ctx.save(); ctx.globalAlpha = .9; }
   this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, sc);
+  if (this.frozen > 0) ctx.restore();
+  if (d.shield && !this.shieldBroken && !this.dead) {          // 방패
+    var sx = (this.face > 0 ? this.x + this.w - 3 : this.x - 5) - cx, sy = this.y + 8 - cy;
+    ctx.save();
+    ctx.fillStyle = this.blockT > 0 ? '#ffffff' : '#5b7db0';
+    ctx.fillRect(sx, sy, 8, 24);
+    ctx.fillStyle = '#9fc0ee'; ctx.fillRect(sx + (this.face > 0 ? 5 : 0), sy, 3, 24);
+    ctx.strokeStyle = '#1c2a44'; ctx.lineWidth = 1; ctx.strokeRect(sx + .5, sy + .5, 7, 23);
+    ctx.fillStyle = '#e8d890'; ctx.fillRect(sx + 3, sy + 10, 2, 4);
+    ctx.restore();
+  }
+  if (this.mv && !this.dead && this.t < this.wind) {            // 공격 예고 — 머리 위 표식
+    ctx.save();
+    var k = this.t / this.wind;
+    ctx.globalAlpha = .55 + Math.sin(this.t * 38) * .35;
+    ctx.fillStyle = this.mvd.tele || '#ff5060';
+    ctx.font = 'bold ' + Math.round(11 + k * 4) + 'px "Malgun Gothic"'; ctx.textAlign = 'center';
+    ctx.fillText('!', this.x + this.w / 2 - cx, this.y - cy - 12);
+    ctx.fillRect(this.x - cx, this.y + this.h - cy - 1, this.w * k, 2);   // 차오르는 예고선
+    ctx.restore();
+  }
   if (!this.dead && this.hp < this.hpMax) {        // 체력바
     var bw = 24, r = U.clamp(this.hp / this.hpMax, 0, 1);
     ctx.fillStyle = 'rgba(0,0,0,.6)';
     ctx.fillRect(this.x - cx - 3, this.y - cy - 9, bw, 3);
     ctx.fillStyle = '#c04858';
     ctx.fillRect(this.x - cx - 3, this.y - cy - 9, bw * r, 3);
-    cy = cy0;
+    if (d.shield && !this.shieldBroken) {
+      ctx.fillStyle = '#7fa8e0';
+      ctx.fillRect(this.x - cx - 3, this.y - cy - 6, bw * U.clamp(this.shieldHp / d.shield, 0, 1), 1.5);
+    }
+  }
+  if (d.title && !this.dead) {                       // 계급 표시
+    ctx.save(); ctx.font = '7px "Malgun Gothic"'; ctx.textAlign = 'center';
+    ctx.fillStyle = d.titleCol || '#e8d8a8';
+    ctx.fillText(d.title, this.x + this.w / 2 - cx, this.y - cy - 14);
+    ctx.restore();
+  }
+  if (this.frozen > 0) {                             // 얼음에 갇힘
+    ctx.save(); ctx.fillStyle = 'rgba(160,225,255,.35)';
+    ctx.fillRect(this.x - cx - 2, this.y - cy - 2, this.w + 4, this.h + 4);
+    ctx.restore();
   }
 };
 

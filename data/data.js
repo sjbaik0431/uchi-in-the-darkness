@@ -34,22 +34,39 @@ U.ATK = {
   gildong: [
     { dur: .34, hit: .14, dmg: 7,  reach: 0, kb: 60, stun: .16 },
     { dur: .34, hit: .14, dmg: 7,  reach: 0, kb: 60, stun: .16 },
-    { dur: .46, hit: .18, dmg: 13, reach: 0, kb: 90, stun: .3 }
+    { dur: .46, hit: .18, dmg: 13, reach: 0, kb: 90, stun: .3 },
+    // 강공격 [A] — 갈래 화살: 세 줄(앞·가운데·뒤 깊이)로 퍼져 날아간다
+    { dur: .50, hit: .20, dmg: 6, reach: 0, kb: 70, stun: .2, fan: true }
   ]
+};
+
+// ───────────────────────────────────────────── 광역 스킬 [D]
+U.SKILL = {
+  uchi:    { name: '칠성검진', cd: 9,  dmg: 15 },   // 일곱 빛기둥 · 마기 +8 · 방패 파괴
+  gildong: { name: '화살비',   cd: 12, dmg: 8 }     // 위에서 쏟아지는 화살 · 방패 무시
 };
 
 // ───────────────────────────────────────────── 적
 U.ENEMY = {
+  // moves: [패턴 이름, 가중치] — 패턴의 동작은 entities.js 의 U.EMOVE 참고
   sword:      { sprite: 'mob_sword',      hp: 34, dmg: 9,  speed: 64, sight: 165, range: 26,
-                cd: 1.4, wind: .34, dur: .62, reach: 24, exp: 12 },
+                cd: 1.4, wind: .34, dur: .62, reach: 24, exp: 12,
+                moves: [['slash', 3], ['combo', 2], ['dash', 2], ['leap', 1]] },
   sword_dark: { sprite: 'mob_sword_dark', hp: 54, dmg: 11, speed: 74, sight: 190, range: 28,
-                cd: 1.2, wind: .30, dur: .58, reach: 26, exp: 26, heavy: true },
+                cd: 1.2, wind: .30, dur: .58, reach: 26, exp: 26, heavy: true,
+                moves: [['slash', 2], ['combo3', 3], ['slam', 2], ['dash', 2], ['leap', 2]] },
   bow:        { sprite: 'mob_bow',        hp: 24, dmg: 8,  speed: 58, sight: 215, range: 140,
-                cd: 2.0, wind: .40, dur: .82, reach: 0, exp: 14, ranged: true },
+                cd: 2.0, wind: .40, dur: .82, reach: 0, exp: 14, ranged: true,
+                moves: [['shot', 3], ['rapid', 2], ['volley', 2], ['rain', 1]] },
   mage:       { sprite: 'mob_mage',       hp: 30, dmg: 9, speed: 46, sight: 225, range: 160,
-                cd: 2.4, wind: .50, dur: .95, reach: 0, exp: 20, ranged: true },
+                cd: 2.4, wind: .50, dur: .95, reach: 0, exp: 20, ranged: true,
+                moves: [['curse', 3], ['curse3', 2], ['nova', 2]] },
   yomul:      { sprite: 'yomul',          hp: 18, dmg: 11, speed: 105, sight: 190, range: 0,
-                cd: 0, wind: 0, dur: 0, reach: 0, exp: 10, w: 14, h: 14 }
+                cd: 0, wind: 0, dur: 0, reach: 0, exp: 10, w: 14, h: 14 },
+  // 방패병 — 정면 공격을 막는다. 강공격·패링·뒷잡기·화살비로 깬다
+  shield:     { sprite: 'mob_shield',     hp: 52, dmg: 9,  speed: 54, sight: 170, range: 28,
+                cd: 1.5, wind: .38, dur: .70, reach: 24, exp: 22, shield: 40,
+                moves: [['bash', 3], ['slash', 2], ['dash', 2]] }
 };
 
 // ───────────────────────────────────────────── 28수 별자리 (구현 12개)
@@ -82,7 +99,7 @@ U.ENH_COST = function (lv) {
    at = 스테이지 길이 대비 시작 지점(0~1). 플레이어가 넘어가면 지명 현판이 뜬다. */
 U.STAGES = [
   { id: 0, title: '序 · 재(灰)', place: '한양 근교', theme: 'ruin',
-    seed: 1705, len: 96, enemies: ['sword'], enemyCount: 7, ore: 4, platforms: .4,
+    seed: 1705, len: 96, enemies: ['sword', 'sword', 'bow'], enemyCount: 10, ore: 4, platforms: .4,
     pits: false, spring: false, boss: null, bgm: 'ruin',
     zones: [
       { at: 0,    theme: 'ruin',   name: '불탄 마을',      sub: '한양 근교' },
@@ -91,7 +108,7 @@ U.STAGES = [
     ] },
 
   { id: 1, title: '一章 · 그림자 없는 자', place: '묘향산', theme: 'forest',
-    seed: 621, len: 168, enemies: ['sword', 'bow'], enemyCount: 15, ore: 7, platforms: .8,
+    seed: 621, len: 168, enemies: ['sword', 'bow', 'shield'], enemyCount: 21, ore: 7, platforms: .8,
     boss: 'mooyoung', bgm: 'field',
     zones: [
       { at: 0,    theme: 'forest',    name: '묘향산 초입',   sub: '솔숲' },
@@ -100,7 +117,7 @@ U.STAGES = [
     ] },
 
   { id: 2, title: '二章 · 압록의 밤', place: '의주', theme: 'grass',
-    seed: 1708, len: 156, enemies: ['sword', 'bow', 'yomul'], enemyCount: 16, ore: 7, platforms: .9,
+    seed: 1708, len: 156, enemies: ['sword', 'bow', 'yomul', 'shield'], enemyCount: 22, ore: 7, platforms: .9,
     boss: 'shade', bgm: 'field',
     zones: [
       { at: 0,    theme: 'grass',     name: '의주 벌판',     sub: '평안도 북단' },
@@ -109,7 +126,7 @@ U.STAGES = [
     ] },
 
   { id: 3, title: '三章 · 방울 소리', place: '청 · 요동', theme: 'forest',
-    seed: 909, len: 176, enemies: ['sword_dark', 'bow', 'mage', 'yomul'], enemyCount: 17, ore: 9,
+    seed: 909, len: 176, enemies: ['sword_dark', 'bow', 'mage', 'yomul', 'shield'], enemyCount: 23, ore: 9,
     platforms: 1.0, boss: 'seolran', bgm: 'field',
     zones: [
       { at: 0,    theme: 'forest',   name: '자작나무 숲',   sub: '요동 변경' },
@@ -118,7 +135,7 @@ U.STAGES = [
     ] },
 
   { id: 4, title: '終章 · 벗', place: '마교 제단', theme: 'mountain',
-    seed: 1111, len: 104, enemies: ['sword_dark', 'mage'], enemyCount: 12, ore: 4,
+    seed: 1111, len: 104, enemies: ['sword_dark', 'mage', 'shield'], enemyCount: 15, ore: 4,
     platforms: .5, boss: 'suil', bgm: 'ruin',
     zones: [
       { at: 0,   theme: 'mountain', name: '제단 오르는 길', sub: '흑산(黑山)' },
@@ -157,7 +174,7 @@ U.DIALOGUE = {
     ['우치', 'uchi', '마교 본단이 요동에 있다더군. 거기 가면 답이 있을 거다.'],
     ['길동', 'gildong', '혼자 갈 생각 마라. 나도 간다. …그리고 우치야,'],
     ['길동', 'gildong', '힘이 급하다고 그거 쓰지 마라. 그거, 널 먹는다.'],
-    ['', '', '[ Q 교체  ·  Shift 경공  ·  E 회복  ·  F 마기 해방 ]']
+    ['', '', '[ Q 교체  ·  Shift 경공  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방 ]']
   ],
   ch1_boss: [
     ['최무영', 'mooyoung', '…….'],
