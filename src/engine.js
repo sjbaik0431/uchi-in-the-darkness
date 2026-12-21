@@ -147,16 +147,43 @@ U.loadSprites = function () {
       U.sprites[n] = new U.Sprite(img, anims);
     });
   })).then(function () {
-    // 같은 도트 원본에 색을 입혀 계급·종류를 구분한다 (방패병 · 호법 · 장로 · 빙술사)
-    U.tintSprite('mob_sword',      'mob_shield',  'rgba(70,130,210,.42)');
-    U.tintSprite('mob_sword_dark', 'mob_hobeop',  'rgba(150,60,200,.40)');
-    U.tintSprite('mob_sword_dark', 'mob_elder',   'rgba(220,170,40,.42)');
-    U.tintSprite('mob_mage',       'mob_frost',   'rgba(120,210,255,.50)');
-    U.tintSprite('mob_sword',      'mob_ice_guard','rgba(170,230,255,.45)');
-    U.tintSprite('mob_bow',        'mob_bow_elite','rgba(220,90,60,.40)');
-    U.tintSprite('mob_sword_dark', 'mob_hell',    'rgba(230,30,40,.55)');
+    // 적은 주인공(남색·갈색 계열)과 확연히 구분되도록 선명한 원색으로 물들인다.
+    // 파생 종류는 원본에서 먼저 만들고, 기본 종류는 같은 이름 위에 덮어쓴다.
+    var R = U.recolorSprite;
+    R('mob_sword',      'mob_shield',   '#00d8b0', .28);   // 방패병 — 청록
+    R('mob_sword_dark', 'mob_hobeop',   '#a030ff', .30);   // 호법 — 보라
+    R('mob_sword_dark', 'mob_elder',    '#ffc000', .42);   // 장로 — 황금
+    R('mob_mage',       'mob_frost',    '#10c8ff', .30);   // 빙술사 — 하늘색
+    R('mob_sword',      'mob_ice_guard','#d8f6ff', .50);   // 빙갑병 — 서리빛 흰색
+    R('mob_bow',        'mob_bow_elite','#ff5a14', .30);   // 신궁 — 주홍
+    R('mob_sword_dark', 'mob_hell',     '#ff1480', .30);   // 염라장로 — 진분홍
+    R('mob_sword',      'mob_sword',    '#ff2038', .28);   // 잡병 — 진홍
+    R('mob_sword_dark', 'mob_sword_dark','#ff8a00', .28);  // 무사 — 주황
+    R('mob_bow',        'mob_bow',      '#50e040', .26);   // 궁수 — 연두
+    R('mob_mage',       'mob_mage',     '#ff30e0', .28);   // 술사 — 자홍
+    R('yomul',          'yomul',        '#c8ff10', .55);   // 요물 — 독초 연두빛 노랑
   });
 };
+
+// 색조 교체 — 명암은 그대로 두고 색(hue·채도)만 바꾸고 lift 만큼 밝힌다. 투명 부분은 건드리지 않는다.
+U.recolorSprite = function (from, to, hex, lift) {
+  try {
+    var src = U.sprites[from]; if (!src) return;
+    var c = document.createElement('canvas');
+    c.width = src.img.width; c.height = src.img.height;
+    var x = c.getContext('2d');
+    x.drawImage(src.img, 0, 0);
+    x.globalCompositeOperation = 'color'; x.fillStyle = hex; x.fillRect(0, 0, c.width, c.height);
+    if (lift) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = lift; x.fillRect(0, 0, c.width, c.height); x.globalAlpha = 1; }
+    x.globalCompositeOperation = 'destination-in'; x.drawImage(src.img, 0, 0);
+    U.sprites[to] = new U.Sprite(c, src.anims);
+  } catch (err) { if (!U.sprites[to]) U.sprites[to] = U.sprites[from]; }
+};
+
+// 적 윤곽 발광색 — 한눈에 '적'임을 알아보게 한다
+U.TEAMCOL = { mob_sword: '#ff2038', mob_sword_dark: '#ff8a00', mob_bow: '#50e040', mob_mage: '#ff30e0', yomul: '#c8ff10',
+  mob_shield: '#00d8b0', mob_hobeop: '#a030ff', mob_elder: '#ffc000', mob_frost: '#10c8ff', mob_ice_guard: '#d8f6ff',
+  mob_bow_elite: '#ff5a14', mob_hell: '#ff1480' };
 
 U.tintSprite = function (from, to, rgba) {
   try {

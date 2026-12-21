@@ -74,7 +74,7 @@ U.Player.prototype.heal = function () {
 U.Player.prototype.setChar = function (who) {
   this.who = who;
   var s = U.CHARSTATS[who];
-  this.spr = U.sprites[who];
+  this.spr = (U.heroSprite ? U.heroSprite(who, U.curOutfit && U.curOutfit(this.g.save)) : null) || U.sprites[who];
   this.speed = s.speed; this.jumpV = s.jump;
   // 캐릭터별 개별 확대 배율. 몸집이 바뀌어도 발바닥 위치는 유지한다
   var foot = (this.y !== undefined && this.h !== undefined) ? this.y + this.h : null;
@@ -94,7 +94,7 @@ U.Player.prototype.magiTier = function () {
 U.Player.prototype.dmgMul = function () {
   var maimK = (this.maimT > 0 ? .85 : 1) * (this.g.save.weapon === 'cheon' ? 1.5 : 1);
   return [1.0, 1.3, 1.6, 2.0][this.magiTier()] * (1 + this.g.save.lv * 0.03)
-    * (1 + this.g.save.enh * 0.06) * maimK;
+    * (1 + this.g.save.enh * 0.06) * maimK * (U.gearAtk ? U.gearAtk(this.g.save) : 1);
 };
 U.Player.prototype.addMagi = function (v) {
   if (this.who === 'gildong' && v > 0) return;      // 길동은 마기를 쓰지 않는다
@@ -137,6 +137,7 @@ U.Player.prototype.hurt = function (dmg, dir, status) {
     U.camera.kick(1.5);
   }
   var s = this.g.save, guarded = this.state === 'guard';
+  if (U.gearDef) dmg *= U.gearDef(s);                 // 어전 백포 — 받는 피해 경감
   if (this.freezeT > 0) dmg *= 1.25;                  // 얼어붙은 몸은 깨지기 쉽다
   s.hp -= dmg;
   this.addMagi(dmg * 0.12);   // 피격으로 오르는 마기 — 죽음의 악순환을 막기 위해 낮게 잡는다
@@ -641,6 +642,16 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
     }
   }
   ctx.globalAlpha = 1;
+  var oc = U.curOutfit && U.curOutfit(this.g.save);
+  if (oc && U.GEAR[oc] && !this.dead) {                 // 제복의 반짝임
+    var spc = U.GEAR[oc].spark || '#ffd860', tt = performance.now() / 1000;
+    for (var q = 0; q < 4; q++) {
+      var ph = (tt * .9 + q * .25) % 1;
+      ctx.globalAlpha = Math.sin(ph * 3.14) * .95; ctx.fillStyle = spc;
+      ctx.fillRect(x + D * (.3 + .4 * ((q * 37) % 10) / 10), y + D * (.2 + .6 * ph), 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
   if (this.freezeT > 0) {                          // 얼음 덩어리
     var fx0 = this.x - cx - 3, fy0 = this.y - cy - 4, fw = this.w + 6, fh = this.h + 8;
     ctx.fillStyle = 'rgba(150,220,255,.5)'; ctx.fillRect(fx0, fy0, fw, fh);
@@ -1162,7 +1173,10 @@ U.Enemy.prototype.draw = function (ctx, cx, cy) {
   var sc = U.zsc(this.z), D = U.DRAW * sc;
   var x = this.x + this.w / 2 - D / 2 - cx, y = this.y + this.h - D + 4 * U.S * sc - cy;
   if (this.frozen > 0) { ctx.save(); ctx.globalAlpha = .9; }
+  var tc = U.TEAMCOL && U.TEAMCOL[d.sprite];
+  if (tc && !this.dead) { ctx.save(); ctx.shadowColor = tc; ctx.shadowBlur = 6; }
   this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, sc);
+  if (tc && !this.dead) ctx.restore();
   if (this.frozen > 0) ctx.restore();
   if (d.shield && !this.shieldBroken && !this.dead) {          // 방패
     var sx = (this.face > 0 ? this.x + this.w - 3 : this.x - 5) - cx, sy = this.y + 8 - cy;

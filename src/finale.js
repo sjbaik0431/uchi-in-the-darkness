@@ -43,6 +43,8 @@ U.FinaleScene = function (save) {
   // 포상 — 무엇을 어떻게 해냈는지에 따라 달라진다
   var r = [];
   r.push(['운철', 3]); r.push(['강철', 4]);
+  r.push(['대공(大功) 포상금', 5000, '냥']);
+  r.push(['하사품 · 주작검(朱雀劍)', 1, '자루']);
   if (s.deaths <= 3) r.push(['무쌍(無雙) 포상', 5, '점']);
   else r.push(['공훈 포상', 2, '점']);
   if (m < 30) r.push(['무마(無魔)의 상', 3, '강철']);
@@ -55,6 +57,8 @@ U.FinaleScene = function (save) {
     else if (x[2] === '점') s.points += x[1];
   });
   s.exp += 200;
+  s.gold = (s.gold || 0) + 5000;
+  if (U.GEAR && U.GEAR.jujak) { s.owned = s.owned || []; if (s.owned.indexOf('jujak') < 0) s.owned.push('jujak'); }
   this.ep = (function () {
     var ep = U.EPILOGUE[0];
     for (var i = 0; i < U.EPILOGUE.length; i++) if (m < U.EPILOGUE[i].max) { ep = U.EPILOGUE[i]; break; }

@@ -10,6 +10,7 @@ U.newSave = function (diff) {
     difficulty: diff || 1, points: 0,
     skill: { atk: 0, body: 0, yo: 0 },
     who: 'uchi', deaths: 0, kills: 0, time: 0, purified: false,
+    gold: 0, owned: [], gear: {},
     weapon: (U.meta && U.meta.hell()) ? 'cheon' : null          // 천검 — 지옥문을 깬 뒤 새 게임부터
   };
 };
