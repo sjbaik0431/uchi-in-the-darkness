@@ -154,6 +154,7 @@ U.loadSprites = function () {
     U.tintSprite('mob_mage',       'mob_frost',   'rgba(120,210,255,.50)');
     U.tintSprite('mob_sword',      'mob_ice_guard','rgba(170,230,255,.45)');
     U.tintSprite('mob_bow',        'mob_bow_elite','rgba(220,90,60,.40)');
+    U.tintSprite('mob_sword_dark', 'mob_hell',    'rgba(230,30,40,.55)');
   });
 };
 

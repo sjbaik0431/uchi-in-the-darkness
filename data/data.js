@@ -52,7 +52,7 @@ U.ENEMY = {
   sword:      { sprite: 'mob_sword',      hp: 34, dmg: 9,  speed: 64, sight: 165, range: 26,
                 cd: 1.4, wind: .34, dur: .62, reach: 24, exp: 12,
                 moves: [['slash', 3], ['combo', 2], ['dash', 2], ['leap', 1]] },
-  sword_dark: { sprite: 'mob_sword_dark', hp: 54, dmg: 11, speed: 74, sight: 190, range: 28,
+  sword_dark: { sprite: 'mob_sword_dark', title: '무사', titleCol: '#d8c8a0', hp: 54, dmg: 11, speed: 74, sight: 190, range: 28,
                 cd: 1.2, wind: .30, dur: .58, reach: 26, exp: 26, heavy: true,
                 moves: [['slash', 2], ['combo3', 3], ['slam', 2], ['dash', 2], ['leap', 2]] },
   bow:        { sprite: 'mob_bow',        hp: 24, dmg: 8,  speed: 58, sight: 215, range: 140,
@@ -66,7 +66,28 @@ U.ENEMY = {
   // 방패병 — 정면 공격을 막는다. 강공격·패링·뒷잡기·화살비로 깬다
   shield:     { sprite: 'mob_shield',     hp: 52, dmg: 9,  speed: 54, sight: 170, range: 28,
                 cd: 1.5, wind: .38, dur: .70, reach: 24, exp: 22, shield: 40,
-                moves: [['bash', 3], ['slash', 2], ['dash', 2]] }
+                moves: [['bash', 3], ['slash', 2], ['dash', 2]] },
+
+  // ── 마교의 계급: 교도(졸개) → 무사 → 호법 → 장로. 위로 갈수록 강하고, 중상·빙결 기술을 쓴다 ──
+  hobeop:     { sprite: 'mob_hobeop', title: '호법', titleCol: '#c890f0',
+                hp: 86, dmg: 13, speed: 80, sight: 205, range: 28, cd: 1.0, wind: .28, dur: .58, reach: 28, exp: 44, heavy: true,
+                moves: [['combo3', 3], ['rend', 3], ['slam', 2], ['rendleap', 2], ['dash', 1]] },
+  elder:      { sprite: 'mob_elder', title: '장로', titleCol: '#ffd860',
+                hp: 150, dmg: 16, speed: 72, sight: 220, range: 30, cd: .9, wind: .26, dur: .60, reach: 30, exp: 90, heavy: true, shield: 70,
+                moves: [['bash', 2], ['combo3', 3], ['rend', 3], ['slam', 2], ['rendleap', 2]] },
+  bow_elite:  { sprite: 'mob_bow_elite', title: '신궁', titleCol: '#ff9a7a',
+                hp: 44, dmg: 11, speed: 62, sight: 235, range: 150, cd: 1.6, wind: .36, dur: .78, reach: 0, exp: 30, ranged: true,
+                moves: [['volley', 3], ['rapid', 3], ['rain', 2], ['shot', 1]] },
+  frost:      { sprite: 'mob_frost', title: '빙술사', titleCol: '#8fe0ff',
+                hp: 36, dmg: 8, speed: 48, sight: 230, range: 165, cd: 2.2, wind: .5, dur: .95, reach: 0, exp: 34, ranged: true,
+                moves: [['frost', 4], ['icenova', 2], ['curse', 1]] },
+  ice_guard:  { sprite: 'mob_ice_guard', title: '빙갑병', titleCol: '#bfeaff',
+                hp: 66, dmg: 10, speed: 52, sight: 175, range: 28, cd: 1.4, wind: .38, dur: .70, reach: 24, exp: 36, shield: 50,
+                moves: [['bash', 3], ['slash', 2], ['icenova', 1]] },
+  // 지옥문의 마지막 — 염라장로. 방패·중상·도약을 모두 쓴다
+  hell_lord:  { sprite: 'mob_hell', title: '염라장로', titleCol: '#ff4a50',
+                hp: 620, dmg: 20, speed: 78, sight: 260, range: 32, cd: .75, wind: .24, dur: .58, reach: 34, exp: 300, heavy: true, shield: 110,
+                moves: [['bash', 2], ['combo3', 3], ['rend', 3], ['slam', 3], ['rendleap', 3], ['dash', 2]] }
 };
 
 // ───────────────────────────────────────────── 28수 별자리 (구현 12개)
@@ -117,7 +138,7 @@ U.STAGES = [
     ] },
 
   { id: 2, title: '二章 · 압록의 밤', place: '의주', theme: 'grass',
-    seed: 1708, len: 156, enemies: ['sword', 'bow', 'yomul', 'shield'], enemyCount: 22, ore: 7, platforms: .9,
+    seed: 1708, len: 156, enemies: ['sword', 'bow', 'bow_elite', 'yomul', 'shield'], enemyCount: 22, ore: 7, platforms: .9,
     boss: 'shade', bgm: 'plain', crossing: { at: .72, w: 14 },
     zones: [
       { at: 0,    theme: 'grass',     name: '의주 벌판',     sub: '평안도 북단', bgm: 'plain' },
@@ -126,7 +147,10 @@ U.STAGES = [
     ] },
 
   { id: 3, title: '三章 · 방울 소리', place: '청 · 요동', theme: 'forest',
-    seed: 909, len: 176, enemies: ['sword_dark', 'bow', 'mage', 'yomul', 'shield'], enemyCount: 23, ore: 9,
+    seed: 909, len: 176, enemies: ['sword_dark', 'hobeop', 'bow_elite', 'mage', 'yomul', 'shield'], enemyCount: 24,
+    zoneMix: { snow: ['frost', 'frost', 'ice_guard', 'ice_guard', 'sword_dark', 'bow_elite'],
+               plateau: ['sword_dark', 'hobeop', 'bow_elite', 'bow_elite', 'yomul', 'shield'],
+               liaodong: ['hobeop', 'hobeop', 'elder', 'shield', 'mage'] }, ore: 9,
     platforms: 1.0, boss: 'seolran', bgm: 'field',
     zones: [
       { at: 0,    theme: 'forest',   name: '자작나무 숲',   sub: '요동 변경', bgm: 'forest' },
@@ -136,13 +160,21 @@ U.STAGES = [
     ] },
 
   { id: 4, title: '終章 · 벗', place: '마교 제단', theme: 'mountain',
-    seed: 1111, len: 104, enemies: ['sword_dark', 'mage', 'shield'], enemyCount: 15, ore: 4,
+    seed: 1111, len: 104, enemies: ['hobeop', 'sword_dark', 'mage', 'shield', 'frost'], enemyCount: 17,
+    zoneMix: { mountain: ['sword_dark', 'hobeop', 'mage', 'shield'], waterfall: ['hobeop', 'frost', 'bow_elite', 'shield'],
+               altar: ['elder', 'hobeop', 'hobeop', 'elder', 'mage'] }, ore: 4,
     platforms: .5, boss: 'suil', bgm: 'ruin',
     zones: [
       { at: 0,   theme: 'mountain', name: '제단 오르는 길', sub: '흑산(黑山)', bgm: 'blackmtn' },
       { at: .42, theme: 'waterfall', name: '혈폭(血瀑)',    sub: '붉게 언 폭포', bgm: 'bloodfall' },
       { at: .74, theme: 'altar',    name: '마교 제단',      sub: '교주가 기다린다', bgm: 'altar' }
-    ] }
+    ] },
+
+  // ── 지옥문(地獄門) — 대단원 뒤에 열리는 선택 구간. 다섯 파도 + 염라장로 ──
+  { id: 5, title: '地獄門 · 지옥 관문', place: '지옥문', theme: 'altar', hell: true,
+    seed: 666, len: 40, enemies: ['hobeop'], enemyCount: 0, ore: 0, platforms: .15,
+    pits: false, spring: false, boss: null, bgm: 'bloodfall',
+    zones: [ { at: 0, theme: 'altar', name: '지옥문(地獄門)', sub: '다섯 파도를 넘어라', bgm: 'bloodfall' } ] }
 ];
 
 // ───────────────────────────────────────────── 보스

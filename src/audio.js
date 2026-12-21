@@ -35,6 +35,7 @@ U.audio = {
     cult:    { bpm: 100, scale: 'gyemyeon', root: 48, lead: 'bow',  drone: .36, perc: .70, dens: .60, taiko: .85, horn: .75, bell: .3 },
     blackmtn:{ bpm: 84, scale: 'gyemyeon', root: 46, lead: 'bow',   drone: .42, perc: .45, dens: .50, taiko: .6, horn: .5, wind: .8 },
     bloodfall:{ bpm: 92, scale: 'gyemyeon', root: 44, lead: 'bow',  drone: .45, perc: .55, dens: .55, taiko: .8, water: .6, horn: .4 },
+    feast:   { bpm: 108, scale: 'pyeong', root: 57, lead: 'pluck', drone: .12, perc: .7, dens: .75, taiko: .4, bell: .6, pad: .4, gallop: .3 },
     altar:   { bpm: 78, scale: 'gyemyeon', root: 43, lead: 'bow',   drone: .55, perc: .60, dens: .52, taiko: 1, horn: 1, pad: .9, bell: .6 }
   },
 

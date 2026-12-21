@@ -9,7 +9,8 @@ U.newSave = function (diff) {
     stars: [], ore: { '철': 0, '강철': 0, '운철': 0 }, enh: 0,
     difficulty: diff || 1, points: 0,
     skill: { atk: 0, body: 0, yo: 0 },
-    who: 'uchi', deaths: 0, kills: 0, time: 0, purified: false
+    who: 'uchi', deaths: 0, kills: 0, time: 0, purified: false,
+    weapon: (U.meta && U.meta.hell()) ? 'cheon' : null          // 천검 — 지옥문을 깬 뒤 새 게임부터
   };
 };
 U.EXP_NEED = function (lv) { return Math.round(30 * Math.pow(1.28, lv - 1)); };
@@ -42,6 +43,7 @@ U.Game.prototype.loadChapter = function (n) {
   this.enemies = []; this.hits = []; this.projectiles = []; this.pickups = [];
   this.boss = null; this.bossTriggered = false; this.chapterDone = false;
   this.titleCard = 2.6;
+  this.hell = null;
 
   var gy = this.world.groundY(80);
   this.player.x = 60; this.player.y = gy - 40;
@@ -63,6 +65,7 @@ U.Game.prototype.loadChapter = function (n) {
   // 최종장 진입 — 정화 의식(대가 시스템)
   if (n === 4 && !this.save.purified) this.purifyRitual();
 
+  if (st.hell) this.hellStart();
   var intro = U.CHAPTER_INTRO[n];
   if (intro) this.startDialogue(intro);
 };
@@ -212,7 +215,7 @@ U.Game.prototype.nextChapter = function () {
 U.Game.prototype.finish = function () {
   var self = this;
   this.startDialogue('ending');
-  this.afterDialogue = function () { U.setScene(new U.EndScene(self.save)); };
+  this.afterDialogue = function () { U.setScene(new U.FinaleScene(self.save)); };   // 포상 → 잔치 → 지옥문 선택 → 엔딩
 };
 
 U.Game.prototype.onDeath = function (reason) {
@@ -250,6 +253,7 @@ U.Game.prototype.respawn = function (reason) {
     this.boss.act = null; this.boss.cd = 1.6;
     if (this.boss.shadow) this.boss.shadow.dead = true;
   }
+  if (this.stage.hell) this.hellRestart();
   this.say('', '', reason + ' — 다시 일어선다.');
 };
 
@@ -315,7 +319,8 @@ U.Game.prototype.update = function (dt) {
   if (this.boss && !this.boss.dead && p.x < w.bossGate) { p.x = w.bossGate; p.vx = Math.max(0, p.vx); }
 
   // 챕터 종료 (보스 없는 장)
-  if (!this.bossSpawn && !this.chapterDone && p.x > w.exitX) {
+  if (this.stage.hell) this.updateHell(dt);
+  if (!this.bossSpawn && !this.chapterDone && !this.stage.hell && p.x > w.exitX) {
     this.chapterDone = true;
     this.awardStars([1, 3, 2, 3, 3][s.chapter]);
     var out = U.CHAPTER_OUTRO[s.chapter];
@@ -376,7 +381,7 @@ U.Game.prototype.resolveHits = function (dt) {
         if (U.hasStar(this.save, 'hang') && p.iframe > .2) dmg *= 1.3;
         if (U.hasStar(this.save, 'gak') && p.atkIdx === 2) dmg *= 1.15;
         if (U.hasStar(this.save, 'sam')) dmg *= 1.08;
-        e.hurt(dmg, h.dir, h.stun, { brk: h.brk });
+        e.hurt(dmg, h.dir, h.stun, { brk: h.brk || (h.owner === 'player' && this.save.weapon === 'cheon') });
       }
     } else if (!p.dead && h.hits.length === 0 && U.aabb(h, p) && U.zHit(h, p, h.ztol)) {
       var r = p.hurt(h.dmg * (0.6 + this.save.difficulty * 0.25), h.dir, h.status);
@@ -506,6 +511,11 @@ U.Game.prototype.drawHUD = function (ctx) {
   ctx.fillStyle = '#b8384a';
   ctx.fillRect(9, 9, bw * U.clamp(s.hp / s.hpMax, 0, 1), 5);
   ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(9, 9, bw * U.clamp(s.hp / s.hpMax, 0, 1), 1);
+
+  // 상태이상 표시
+  var pl = this.player, sy2 = 44;
+  if (pl.freezeT > 0) { ctx.fillStyle = '#8fe0ff'; ctx.fillText('❄ 빙결 — 연타!', 8, sy2); sy2 += 10; }
+  if (pl.maimT > 0) { ctx.fillStyle = '#ff6a6a'; ctx.fillText('✚ 중상 ' + Math.ceil(pl.maimT) + '초 (이동↓ 공격↓ · E로 치료)', 8, sy2); }
 
   // 마기
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(8, 17, bw + 2, 6);
@@ -807,6 +817,7 @@ U.TitleScene.prototype.draw = function (ctx) {
     ctx.fillText((i === this.idx ? '· ' : '') + items[i] + (i === this.idx ? ' ·' : ''),
       U.W / 2, 158 + i * 20);
   }
+  if (U.meta && U.meta.hell()) { ctx.fillStyle = '#ffd860'; ctx.font = '9px "Malgun Gothic"'; ctx.fillText('天劍 해금 — 새 게임 시작 시 장착', U.W / 2, 232); }
   ctx.fillStyle = '#3a3448'; ctx.font = '8px "Malgun Gothic"';
   ctx.fillText('← → 이동  ·  Space 점프  ·  S 약공격  ·  A 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 26);
   ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 14);

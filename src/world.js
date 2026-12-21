@@ -172,7 +172,13 @@ U.World.prototype.build = function () {
     var ty = gh[x];
     var tooClose = this.spawns.some(function (s) { return Math.abs(s.x / U.TILE - x) < 5; });
     if (tooClose) continue;
-    this.spawns.push({ type: r.pick(mix), x: x * U.TILE, y: (ty - 3) * U.TILE });
+    var mixHere = mix, zm = this.cfg.zoneMix;                 // 구역마다 다른 적이 나온다 (설산=빙술사, 제단=장로)
+    if (zm && this.cfg.zones) {
+      var zth = this.cfg.zones[0].theme;
+      for (var zq = 0; zq < this.cfg.zones.length; zq++) if (this.cfg.zones[zq].at * T <= x) zth = this.cfg.zones[zq].theme;
+      if (zm[zth]) mixHere = zm[zth];
+    }
+    this.spawns.push({ type: r.pick(mixHere), x: x * U.TILE, y: (ty - 3) * U.TILE });
     placed++;
   }
 

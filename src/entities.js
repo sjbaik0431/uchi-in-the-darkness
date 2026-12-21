@@ -27,6 +27,7 @@ U.Player = function (game, who) {
   this.attacked = false; this.coyote = 0; this.jumpBuf = 0; this.dead = false;
   this.z = 0.40; this.zLand = 0.40;      // 깊이(0=앞, 1=안쪽)
   this.healCd = 0;                       // 회복 스킬 쿨다운
+  this.freezeT = 0; this.freezeImm = 0; this.maimT = 0;   // 상태이상: 빙결 · 면역 · 중상
   this.skCd = 0;                         // 광역 스킬 [D] 쿨다운
   this.rainT = 0; this.rainX = 0; this.rainAcc = 0;   // 길동 화살비
 };
@@ -59,6 +60,7 @@ U.Player.prototype.heal = function () {
   s.hp = Math.min(s.hpMax, s.hp + amt);
   if (this.who === 'uchi') this.addMagi(14);         // 회복의 대가 — 마기 상승
   this.healCd = this.HEAL_CD[this.who] || 24;
+  this.cure();
   U.audio.sfx('purify');
   U.fx.text(this.x + 6, this.y - 16, '+' + amt, '#7ef0b0');
   // 회복 VFX — 몸을 감싸며 솟아오르는 청록 기운 + 링
@@ -90,8 +92,9 @@ U.Player.prototype.magiTier = function () {
   return m >= 90 ? 3 : m >= 60 ? 2 : m >= 30 ? 1 : 0;
 };
 U.Player.prototype.dmgMul = function () {
+  var maimK = (this.maimT > 0 ? .85 : 1) * (this.g.save.weapon === 'cheon' ? 1.5 : 1);
   return [1.0, 1.3, 1.6, 2.0][this.magiTier()] * (1 + this.g.save.lv * 0.03)
-    * (1 + this.g.save.enh * 0.06);
+    * (1 + this.g.save.enh * 0.06) * maimK;
 };
 U.Player.prototype.addMagi = function (v) {
   if (this.who === 'gildong' && v > 0) return;      // 길동은 마기를 쓰지 않는다
@@ -133,7 +136,8 @@ U.Player.prototype.hurt = function (dmg, dir, status) {
     U.fx.ring(gx, gy, { z: this.z, r0: 4, r1: 20, life: .22, col: 'rgba(200,225,255,.85)', lw: 2, flat: .9 });
     U.camera.kick(1.5);
   }
-  var s = this.g.save;
+  var s = this.g.save, guarded = this.state === 'guard';
+  if (this.freezeT > 0) dmg *= 1.25;                  // 얼어붙은 몸은 깨지기 쉽다
   s.hp -= dmg;
   this.addMagi(dmg * 0.12);   // 피격으로 오르는 마기 — 죽음의 악순환을 막기 위해 낮게 잡는다
   this.iframe = .55; this.stun = .28;
@@ -141,8 +145,30 @@ U.Player.prototype.hurt = function (dmg, dir, status) {
   this.setState('hurt');
   U.audio.sfx('hurt'); U.audio.sfx('grunt'); U.camera.kick(5); U.fx.stop(.06);
   U.fx.spawn(this.x + 6, this.y + 10, 8, { col: '#a03040', spd: 90, life: .35 });
+  if (status && !this.dead && s.hp > 0) {
+    if (guarded) U.fx.text(this.x + 6, this.y - 22, '막아냈다', '#bfe8ff');   // 가드하면 상태이상은 걸리지 않는다
+    else this.applyStatus(status);
+  }
   if (s.hp <= 0) this.die('전투 불능');
   return true;
+};
+
+/* 상태이상
+   freeze(빙결): 1.7초간 꼼짝 못 한다. 공격·점프·회피 연타로 얼음을 깨면 빨리 풀린다. 풀린 뒤 3초는 면역.
+   maim(중상):  30초간 이동 -30%·공격력 -15%. 회복 스킬[E]·약초·샘물로 치료한다. */
+U.Player.prototype.applyStatus = function (kind) {
+  if (kind === 'freeze') {
+    if (this.freezeT > 0 || this.freezeImm > 0) return;
+    this.freezeT = 1.7; this.vx = 0; this.setState('hurt');
+    U.audio.sfx('clang'); U.fx.text(this.x + 6, this.y - 22, '빙결! 연타로 깨라', '#8fe0ff');
+    U.fx.ring(this.x + 8, this.y + 12, { z: this.z, r0: 6, r1: 30, life: .35, col: 'rgba(160,230,255,.95)', lw: 3, flat: .8 });
+  } else if (kind === 'maim') {
+    if (this.maimT <= 0) U.fx.text(this.x + 6, this.y - 22, '중상!', '#ff5050');
+    this.maimT = 30; U.audio.sfx('warn');
+  }
+};
+U.Player.prototype.cure = function () {
+  if (this.maimT > 0) { this.maimT = 0; U.fx.text(this.x + 6, this.y - 26, '상처가 아물었다', '#9ae8b0'); }
 };
 
 U.Player.prototype.die = function (reason) {
@@ -406,6 +432,23 @@ U.Player.prototype.update = function (dt, w) {
   if (this.jumpBuf > 0) this.jumpBuf -= dt;
   if (this.healCd > 0) this.healCd -= dt;
   if (this.skCd > 0) this.skCd -= dt;
+  if (this.freezeImm > 0) this.freezeImm -= dt;
+  if (this.maimT > 0) {
+    this.maimT -= dt;
+    if (Math.random() < dt * 6) U.fx.spawn(this.x + 6, this.y + 10, 1, { col: '#a01828', spd: 20, life: .5, grav: 160, z: this.z });
+  }
+  if (this.freezeT > 0 && !this.dead) {              // 빙결 — 연타로 깬다
+    this.freezeT -= dt; this.vx *= .8;
+    if (In.hit('atk') || In.hit('jump') || In.hit('dash') || In.hit('heavy')) {
+      this.freezeT -= .28; U.audio.sfx('clang'); U.camera.kick(1.2);
+      U.fx.spawn(this.x + 6, this.y + 12, 4, { col: '#cfeeff', spd: 90, life: .3, z: this.z });
+    }
+    if (this.freezeT <= 0) {
+      this.freezeImm = 3; U.audio.sfx('slash2');
+      U.fx.spawn(this.x + 6, this.y + 12, 14, { col: '#cfeeff', spd: 160, life: .45, z: this.z });
+      U.fx.text(this.x + 6, this.y - 22, '얼음이 깨졌다', '#cfeeff');
+    }
+  }
   this.tickRain(dt);
 
   // 마기 흑단계 — 지속 피해
@@ -420,7 +463,7 @@ U.Player.prototype.update = function (dt, w) {
 
   if (this.dead) { this.animate(dt); this.vx *= 0.86; w.move(this, dt); this.vy += U.GRAV * dt; return; }
 
-  var ctrl = this.stun <= 0 && !this.state.startsWith('atk') && this.state !== 'dash' && this.state !== 'wire';
+  var ctrl = this.stun <= 0 && this.freezeT <= 0 && !this.state.startsWith('atk') && this.state !== 'dash' && this.state !== 'wire';
 
   // ── 경공 (와이어)
   if (this.state === 'wire') {
@@ -442,7 +485,7 @@ U.Player.prototype.update = function (dt, w) {
   if (ctrl) {
     var ax = (In.held('right') ? 1 : 0) - (In.held('left') ? 1 : 0);
     if (ax !== 0) { this.face = ax; }
-    var target = ax * this.speed;
+    var target = ax * this.speed * (this.maimT > 0 ? .7 : 1);
     this.vx = U.lerp(this.vx, target, (this.onGround ? 14 : 7) * dt);
 
     // 안쪽/앞쪽 이동 — 발이 땅에 붙어 있을 때만. 공중에서는 깊이가 유지된다
@@ -598,6 +641,13 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
     }
   }
   ctx.globalAlpha = 1;
+  if (this.freezeT > 0) {                          // 얼음 덩어리
+    var fx0 = this.x - cx - 3, fy0 = this.y - cy - 4, fw = this.w + 6, fh = this.h + 8;
+    ctx.fillStyle = 'rgba(150,220,255,.5)'; ctx.fillRect(fx0, fy0, fw, fh);
+    ctx.strokeStyle = 'rgba(235,250,255,.9)'; ctx.lineWidth = 1.5; ctx.strokeRect(fx0, fy0, fw, fh);
+    ctx.beginPath(); ctx.moveTo(fx0 + 3, fy0 + 4); ctx.lineTo(fx0 + fw * .5, fy0 + fh * .3); ctx.lineTo(fx0 + fw - 3, fy0 + 6); ctx.stroke();
+  }
+  if (this.maimT > 0) { ctx.fillStyle = 'rgba(180,20,40,.18)'; ctx.fillRect(this.x - cx - 2, this.y - cy - 2, this.w + 4, this.h + 4); }
 };
 
 // ───────────────────────────────────────────── 투사체
@@ -647,6 +697,11 @@ U.Arrow.prototype.draw = function (ctx, cx, cy) {
   if (this.kind === 'talis') {
     ctx.fillStyle = '#e8dca8'; ctx.fillRect(this.x - cx - 3, this.y - cy - 4, 6, 8);
     ctx.fillStyle = '#a03040'; ctx.fillRect(this.x - cx - 1, this.y - cy - 2, 2, 4);
+  } else if (this.kind === 'frost') {
+    var fxx = this.x - cx, fyy = this.y - cy;
+    ctx.fillStyle = 'rgba(170,235,255,.35)'; ctx.beginPath(); ctx.arc(fxx, fyy, 8, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#d8f6ff'; ctx.beginPath();
+    ctx.moveTo(fxx, fyy - 5); ctx.lineTo(fxx + 4, fyy); ctx.lineTo(fxx, fyy + 5); ctx.lineTo(fxx - 4, fyy); ctx.closePath(); ctx.fill();
   } else if (this.kind === 'curse') {
     ctx.fillStyle = '#6B2D5C';
     ctx.beginPath(); ctx.arc(this.x - cx, this.y - cy, 4, 0, 6.3); ctx.fill();
@@ -1182,6 +1237,7 @@ U.Pickup.prototype.update = function (dt, g) {
       var heal = 30 * (g.save.magi >= 30 ? .75 : 1);
       g.save.hp = Math.min(g.save.hpMax, g.save.hp + heal);
       U.audio.sfx('ok'); U.fx.text(this.x + 6, this.y - 4, '+' + Math.round(heal), '#90e090');
+      g.player.cure();
     }
   }
 };
