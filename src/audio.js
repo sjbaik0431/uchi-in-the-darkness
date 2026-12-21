@@ -19,6 +19,7 @@ U.audio = {
     boss3:   { bpm: 108, scale: 'pyeong',   root: 55, lead: 'flute', drone: .26, perc: .60, dens: .65 },
     memory:  { bpm: 56, scale: 'pyeong',   root: 60, lead: 'pluck', drone: .14, perc: 0,   dens: .35 },
     forge:   { bpm: 96, scale: 'pyeong',   root: 58, lead: 'pluck', drone: .12, perc: .45, dens: .60 },
+    intro:   { bpm: 66, scale: 'gyemyeon', root: 45, lead: 'bow',   drone: .55, perc: .55, dens: .45 },
     ending:  { bpm: 58, scale: 'pyeong',   root: 57, lead: 'flute', drone: .20, perc: 0,   dens: .32 }
   },
 
@@ -206,6 +207,61 @@ U.audio = {
     if (set === 'die') this.noise(this.ctx.currentTime + dur * .55, .5, 480, .8, .26);
   },
 
+  /* 나발(긴 나팔) — 톱니파 3겹 + 로우패스. 장엄한 도입부용 */
+  horn: function (t, dur, hz, gain) {
+    if (!this.ready || this.muted) return;
+    var c = this.ctx, lp = c.createBiquadFilter(), g = c.createGain();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(380, t);
+    lp.frequency.linearRampToValueAtTime(1500, t + dur * .55);
+    lp.frequency.linearRampToValueAtTime(500, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + dur * .3);
+    g.gain.linearRampToValueAtTime(gain * .8, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur);
+    [1, 1.5, 2.003].forEach(function (m, i) {
+      var o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz * m * (1 + i * .002);
+      o.connect(lp); o.start(t); o.stop(t + dur + .1);
+    });
+    lp.connect(g); g.connect(this.sfxGain);
+  },
+
+  /* 상승음(리저) — 클라이맥스 직전의 긴장 */
+  riser: function (t, dur, f0, f1, gain) {
+    if (!this.ready || this.muted) return;
+    var c = this.ctx, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(5000, t + dur);
+    g.gain.setValueAtTime(0.0005, t); g.gain.exponentialRampToValueAtTime(gain, t + dur * .95);
+    g.gain.linearRampToValueAtTime(0, t + dur + .05);
+    o.connect(lp); lp.connect(g); g.connect(this.sfxGain);
+    o.start(t); o.stop(t + dur + .1);
+    this.noise(t, dur, 3000, 1.2, gain * .6);
+  },
+
+  /* 내레이션 mp3(base64) 디코드 — 미리 한 번만 */
+  loadNarr: function (key, b64, cb) {
+    var A = this;
+    this.narr = this.narr || {};
+    if (!this.ready || !b64) { cb && cb(false); return; }
+    try {
+      var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+      for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+      var done = function (buf) { A.narr[key] = buf; cb && cb(true); };
+      var fail = function () { cb && cb(false); };
+      var pr = this.ctx.decodeAudioData(u.buffer, done, fail);
+      if (pr && pr.catch) pr.catch(fail);
+    } catch (e) { cb && cb(false); }
+  },
+  playNarr: function (key, gain) {
+    if (!this.ready || this.muted || !this.narr || !this.narr[key]) return false;
+    try {
+      var c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+      s.buffer = this.narr[key]; g.gain.value = gain || 1.7;
+      s.connect(g); g.connect(this.master);
+      s.start(c.currentTime + .05); this.narrSrc = s; return true;
+    } catch (e) { return false; }
+  },
+  stopNarr: function () { try { if (this.narrSrc) this.narrSrc.stop(); } catch (e) {} this.narrSrc = null; },
+
   // ─────────────────────────────── 효과음
   sfx: function (name) {
     if (!this.ready || this.muted) return;
@@ -249,6 +305,21 @@ U.audio = {
       case 'wire':   A.blip(t, 1800, 600, .16, 'triangle', .12); A.noise(t, .12, 2400, 2, .16); break;
       case 'ore':    A.blip(t, 1200, 1800, .10, 'triangle', .12); A.blip(t + .07, 1800, 2400, .12, 'triangle', .10); break;
       case 'bell':   A.blip(t, 2000, 1900, .5, 'sine', .14); A.blip(t + .02, 3000, 2850, .45, 'sine', .09); break;
+      // ── 인트로·연출용 대형 효과음 ──
+      case 'taiko':  A.blip(t, 150, 42, .42, 'sine', .75); A.blip(t, 95, 38, .55, 'sine', .55);
+                     A.noise(t, .10, 380, 1, .55); break;
+      case 'boom':   A.blip(t, 78, 26, 1.7, 'sine', .85); A.noise(t, 1.5, 190, .6, .6);
+                     A.blip(t + .02, 52, 24, 1.9, 'triangle', .35); break;
+      case 'whoosh': A.noise(t, .65, 900, 1.4, .55); A.noise(t + .08, .5, 2400, 1.8, .25); break;
+      case 'sworddraw': A.noise(t, .55, 5400, 3.2, .42); A.blip(t, 2300, 5600, .38, 'sawtooth', .07);
+                     A.blip(t + .05, 3900, 4300, .7, 'sine', .10); break;
+      case 'thunder': A.noise(t, 2.0, 170, .5, .95); A.noise(t + .05, 1.1, 650, .8, .55);
+                     A.blip(t, 60, 28, 1.8, 'sawtooth', .35); break;
+      case 'gong':   [180, 271, 359, 468, 612].forEach(function (f, i) {
+                       A.blip(t, f, f * .985, 3.2 - i * .4, 'sine', .20 / (1 + i * .5)); });
+                     A.noise(t, .4, 1800, 1, .18); break;
+      case 'horn':   A.horn(t, 2.4, 110, .26); break;
+      case 'horn_hi':A.horn(t, 3.2, 165, .30); break;
       // ── 비명 (SCREAMS 변주표에서 무작위 선택) ──
       case 'scream':     A.scream('m'); break;
       case 'scream_f':   A.scream('f'); break;

@@ -762,6 +762,7 @@ U.TitleScene.prototype.update = function (dt) {
       U.setScene(new U.Game(s));
     } else if ((this.has && this.idx === 1) || (!this.has && this.idx === 0)) {
       U.store.clear();
+      U.audio.playNarr('b', 1.5);
       U.setScene(new U.Game(U.newSave(this.diff)));
     }
   }
@@ -868,7 +869,7 @@ U.boot = function () {
   U.loadSprites().then(function () {
     var b = document.getElementById('boot');
     if (b) b.style.display = 'none';
-    U.setScene(new U.TitleScene());
+    U.setScene(new U.IntroScene());
     U.startLoop();
   }).catch(function (e) {
     var b = document.getElementById('boot');
