@@ -123,8 +123,8 @@ U.World.prototype.build = function () {
     for (x = cb + 4; x < T; x++) gh[x] = U.clamp(gh[x], gh[x - 1] - 1, gh[x - 1] + 1);
     for (x = T - 16; x < T; x++) gh[x] = gh[T - 17];
     pits.push([ca, cb]);
-    var np = Math.floor((cross.w - 1) / 5);
-    for (var cp = 0; cp < np; cp++) crossPlat.push([ca + 1 + cp * 5, lv0 - 3 - (cp % 2)]);
+    // 징검돌: 폭 4칸, 간격 1칸, 높이는 모두 지면 위 2칸(32px) — 가볍게 점프 한 번으로 오른다
+    for (var cp = 0; ca + 1 + cp * 5 + 4 <= cb + 1; cp++) crossPlat.push([ca + 1 + cp * 5, lv0 - 2]);
     this.crossing = { x0: ca, x1: cb };
   }
   var inPit = function (px) {
@@ -146,11 +146,12 @@ U.World.prototype.build = function () {
     if (!r.chance(.055 * pd * 2)) continue;
     var py = gh[x] - r.int(4, 8), pw2 = r.int(3, 6);
     if (py < 4) continue;
+    if (this.crossing && x > this.crossing.x0 - 8 && x < this.crossing.x1 + 8) continue;   // 도하 구간 위에는 다른 발판을 두지 않는다 (난수 소비는 그대로 둔다)
     for (var k = 0; k < pw2 && x + k < T; k++) g[py][x + k] = 3;   // 3 = 통과 가능 발판
     x += pw2 + 2;
   }
-  crossPlat.forEach(function (cp2) {            // 도하 징검돌 — 폭 3칸
-    for (var kk = 0; kk < 3; kk++) g[cp2[1]][cp2[0] + kk] = 3;
+  crossPlat.forEach(function (cp2) {            // 도하 징검돌 — 폭 4칸
+    for (var kk = 0; kk < 4; kk++) g[cp2[1]][cp2[0] + kk] = 3;
   });
 
   // ── 경공 앵커 (구덩이 위 · 높은 곳)
