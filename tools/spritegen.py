@@ -122,7 +122,7 @@ def poly(d, pts, col, oc=OUTLINE):
 # ---------------------------------------------------------------- 무기
 def draw_sword(d, hand, ang, cfg, star=True):
     """사인검 — 곧은 검신 + 별자리 음각"""
-    tipl = 21
+    tipl = cfg.get("bladelen", 21)
     tip = pt(hand, ang, tipl)
     guard_a = pt(hand, ang + 90, 4)
     guard_b = pt(hand, ang - 90, 4)
@@ -188,7 +188,33 @@ def draw_talisman(d, hand, ang, cfg):
                     fill=C("#E8DCA8"), outline=C("#A03030"))
 
 
+def draw_spear(d, hand, ang, cfg):
+    """창 — 긴 자루 + 잎새 모양 창날 + 붉은 술"""
+    tip = pt(hand, ang, 29)
+    butt = pt(hand, ang + 180, 9)
+    pole = cfg.get("pole", C("#6A3A22"))
+    d.line([butt, tip], fill=OUTLINE, width=3)
+    d.line([butt, tip], fill=pole, width=2)
+    b0 = pt(hand, ang, 23)
+    d.polygon([b0, pt(b0, ang + 90, 2.3), tip, pt(b0, ang - 90, 2.3)], fill=cfg.get("blade", C("#C9D2DC")), outline=OUTLINE)
+    d.line([b0, (b0[0] - 0.5, b0[1] + 5)], fill=cfg.get("tassel", C("#C8202A")), width=2)
+
+
+def draw_glaive(d, hand, ang, cfg):
+    """언월도 — 자루 끝에 휘어진 큰 칼날"""
+    tip = pt(hand, ang, 28)
+    butt = pt(hand, ang + 180, 8)
+    d.line([butt, tip], fill=OUTLINE, width=3)
+    d.line([butt, tip], fill=cfg.get("pole", C("#3A2A44")), width=2)
+    a0, a1 = pt(hand, ang, 15), pt(hand, ang, 27)
+    bl = cfg.get("blade", C("#C9D2DC"))
+    d.polygon([a0, pt(a0, ang + 80, 5.5), pt(pt(hand, ang, 21), ang + 75, 6.5),
+               pt(a1, ang + 60, 3), tip, a1], fill=bl, outline=OUTLINE)
+    d.line([a0, (a0[0] - 0.5, a0[1] + 5)], fill=cfg.get("tassel", C("#C8202A")), width=2)
+
+
 WEAPONS = {
+    "spear": draw_spear, "glaive": draw_glaive,
     "sword": draw_sword, "bow": draw_bow, "staff": draw_staff,
     "bellstaff": draw_bellstaff, "talisman": draw_talisman, "dual": draw_dual,
     "none": lambda *a, **k: None,
@@ -313,6 +339,16 @@ def draw_char(cfg, p, magi_only=False, anim=None):
     r = HEAD_R
     boot = cfg.get("boot")
 
+    if cfg.get("quiver"):   # 동개(화살통) — 등 뒤, 화살 깃이 어깨 위로 보인다
+        qa = pt(j["pelvis"], lean - 85, 6); qa = (qa[0], qa[1] - 2)
+        qb = pt(j["neck"], lean - 100, 7); qb = (qb[0], qb[1] + 1)
+        seg(d, qa, qb, 4, C("#1E1A20"))
+        d.line([qa, qb], fill=C("#46404E"), width=1)
+        d.point([lerp2(qa, qb, 0.45)], fill=C("#E8E0D0"))
+        for dx, dy in ((-1, -4), (1, -5), (3, -4)):
+            d.line([qb, (qb[0] + dx, qb[1] + dy)], fill=C("#8A6A42"), width=1)
+            d.point([(qb[0] + dx, qb[1] + dy)], fill=C("#F0E8D0"))
+
     # 1) 뒤쪽 팔 · 뒤쪽 다리
     arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve_b, cfg, back=True)
     limb(d, j["pel_b"], j["knee_b"], j["foot_b"], 5, cfg.get("pants_b", robe_b))
@@ -361,6 +397,18 @@ def draw_char(cfg, p, magi_only=False, anim=None):
                 d.point([(q[0], q[1] - 3)], fill=hm)
                 d.point([(q[0] + 1, q[1] - 2)], fill=hm)
 
+        if cfg.get("studs"):               # 갑옷의 금징
+            for row in (0.3, 0.62):
+                for t in (0.2, 0.4, 0.6, 0.8):
+                    q = lerp2(lerp2(hipL, botL, row), lerp2(hipR, botR, row), t)
+                    d.point([q], fill=cfg["studs"])
+        fr = cfg.get("fur")
+        if fr:                             # 털 장식 밑단
+            d.line([(botL[0], botL[1] - 1), (botR[0], botR[1] - 1)], fill=fr, width=2)
+            for k in range(0, 14, 2):
+                q = lerp2(botL, botR, k / 14.0)
+                d.point([(q[0], q[1] + 0.5)], fill=shade(fr, 0.8))
+
     # 4) 몸통
     tw = 8 + int(round(3 * sn))
     seg(d, j["pelvis"], j["neck"], tw, robe)
@@ -393,12 +441,39 @@ def draw_char(cfg, p, magi_only=False, anim=None):
         d.line([(n[0] + rx0, n[1] - 1), (n[0] + rx1, n[1] + 6)], fill=tc, width=1)
         d.line([(n[0] + lx0, n[1] - 1), (n[0] + lx1, n[1] + 6)], fill=wc, width=2)
 
+    if cfg.get("studs"):
+        for t in (0.25, 0.5, 0.75):
+            c0 = lerp2(j["pelvis"], j["neck"], t)
+            d.point([pt(c0, lean + 90, 2.2)], fill=cfg["studs"])
+            d.point([pt(c0, lean - 90, 2.2)], fill=cfg["studs"])
+    if cfg.get("talismans"):          # 허리에 늘어뜨린 부적 띠
+        for k in (0, 1):
+            x0 = j["pelvis"][0] + 2 * cs + k * 2.6 - 1
+            d.rectangle([x0, j["pelvis"][1] + 1, x0 + 1.4, j["pelvis"][1] + 8], fill=C("#F2ECDC"), outline=C("#B02A3A"))
+    bds = cfg.get("beads")
+    if bds:                           # 구슬 목걸이
+        n = j["neck"]
+        for k, dy in enumerate((0, 2, 4, 5, 4, 2)):
+            bx = n[0] + cs * (-1 + 1.2 * k) + sn * (-3 + 1.2 * k)
+            d.point([(bx, n[1] + 1 + dy)], fill=bds[k % len(bds)])
+    if cfg.get("fur_collar"):         # 털 깃
+        n = j["neck"]
+        d.ellipse([n[0] - 4, n[1] - 1, n[0] + 4, n[1] + 3], fill=cfg["fur_collar"], outline=OUTLINE)
+        for k in (-2, 0, 2):
+            d.point([(n[0] + k, n[1] + 1)], fill=shade(cfg["fur_collar"], 0.8))
+
     # 5) 머리
     hx = h[0]
+    if cfg.get("hood"):               # 털 두른 두건(호항)
+        d.ellipse([hx - r - 3, h[1] - r - 3, hx + r + 2, h[1] + r + 3], fill=cfg["hood"],
+                  outline=cfg.get("fur", C("#E8D8B0")), width=2)
     d.ellipse([hx - r, h[1] - r, hx + r, h[1] + r], fill=skin, outline=OUTLINE)
     # 머리카락 (뒤통수 + 앞머리)
-    d.ellipse([hx - r - 1, h[1] - r - 1, hx + r - 2 + 3 * (1 - cs), h[1] + cfg.get("hairb", 1)], fill=hair)
-    d.line([(hx - 1 - (1 - cs) * (r - 2), h[1] - r + 1), (hx + r - 1, h[1] - r + 3)], fill=hair, width=2)
+    if not cfg.get("hood"):
+        d.ellipse([hx - r - 1, h[1] - r - 1, hx + r - 2 + 3 * (1 - cs), h[1] + cfg.get("hairb", 1)], fill=hair)
+        d.line([(hx - 1 - (1 - cs) * (r - 2), h[1] - r + 1), (hx + r - 1, h[1] - r + 3)], fill=hair, width=2)
+    else:
+        d.line([(hx + 1, h[1] - r + 1), (hx + r - 1, h[1] - r + 2)], fill=cfg["hood"], width=2)
     tk = (hx - 1 * cs, h[1] - r - 2)
     if cfg.get("topknot"):  # 상투
         d.ellipse([tk[0] - 2, tk[1] - 2, tk[0] + 2, tk[1] + 2], fill=hair, outline=OUTLINE)
@@ -425,6 +500,13 @@ def draw_char(cfg, p, magi_only=False, anim=None):
         d.rectangle([hx - r, h[1] + 0.5, hx + r, h[1] + r], fill=cfg["mask"])
     if cfg.get("mark"):  # 이마 인장 (장금)
         d.point([(hx + 1 * cs, h[1] - 3)], fill=cfg["mark"])
+
+    bd = cfg.get("beard")
+    if bd:
+        bcol, bln = bd
+        bx = hx + 3 * cs
+        by = h[1] + r - 2
+        d.polygon([(bx - 2.5, by), (bx + 2.5, by), (bx + 2, by + bln), (bx - 1, by + bln - 1)], fill=bcol)
 
     # 6) 갓 / 두건
     hat = cfg.get("hat")
@@ -461,6 +543,44 @@ def draw_char(cfg, p, magi_only=False, anim=None):
         d.line([(tx, h[1] - 4), (tx - 1, h[1] + 1)], fill=C("#8A2C7A"), width=2)
         d.point([(tx - 1, h[1] + 2)], fill=C("#C040A8"))
 
+    elif hat == "jeonlip2":  # 군졸 전립 — 꿩깃 두 개가 V자로 선다
+        blk = cfg.get("hatc", C("#1E1A20"))
+        fc, fd = cfg.get("feather", (C("#C8782A"), C("#3A2418")))
+        for dx, tx in ((-2, -5), (1, 3)):
+            b0 = (hx + dx * cs, h[1] - 10)
+            t0 = (hx + tx * cs - 1 * sn, h[1] - 14)
+            d.line([b0, t0], fill=fc, width=2)
+            d.point([lerp2(b0, t0, 0.5)], fill=fd)
+        d.ellipse([hx - 11, h[1] - 8, hx + 11, h[1] - 3], fill=blk, outline=OUTLINE)
+        d.line([(hx - 9, h[1] - 6), (hx + 9, h[1] - 6)], fill=shade(blk, 2.0), width=1)
+        d.ellipse([hx - 6, h[1] - 12, hx + 6, h[1] - 5], fill=blk, outline=OUTLINE)
+        d.point([(hx, h[1] - 12)], fill=cfg.get("knob", C("#C8202A")))
+        d.line([(hx - 5, h[1] - 7), (hx + 5, h[1] - 7)], fill=cfg.get("band", C("#8A2A2A")), width=1)
+        d.point([(hx - 5 * cs - 1, h[1] - 3), (hx - 5 * cs - 1, h[1] - 2)], fill=C("#8A2C7A"))
+    elif hat in ("helmet", "horned"):  # 투구 — 꼭대기 장식, 귀·목 가리개
+        hc = cfg.get("helmc", C("#2A2A34"))
+        d.polygon([(hx - r - 2, h[1] - 2), (hx - r - 2, h[1] + r + 1), (hx - r + 4, h[1] + r), (hx - r + 3, h[1] - 2)],
+                  fill=shade(hc, 0.8), outline=OUTLINE)
+        if hat == "horned":
+            hn = cfg.get("horn", C("#E8E0D0"))
+            d.line([(hx - 4, h[1] - r - 2), (hx - 8, h[1] - r - 6), (hx - 9, h[1] - r - 9)], fill=hn, width=2)
+            d.line([(hx + 3, h[1] - r - 2), (hx + 6, h[1] - r - 6), (hx + 5, h[1] - r - 9)], fill=hn, width=2)
+        d.ellipse([hx - r - 1, h[1] - r - 4, hx + r + 1, h[1] + 0.5], fill=hc, outline=OUTLINE)
+        d.line([(hx - r, h[1] - 1), (hx + r, h[1] - 1)], fill=cfg.get("helmband", C("#C9A55A")), width=1)
+        d.point([(hx - 3, h[1] - r - 1), (hx + 3, h[1] - r - 1)], fill=cfg.get("helmband", C("#C9A55A")))
+        if hat == "helmet":
+            sp = cfg.get("spike", C("#C9A55A"))
+            d.polygon([(hx - 1.5, h[1] - r - 4), (hx + 1.5, h[1] - r - 4), (hx, h[1] - r - 8)], fill=sp, outline=OUTLINE)
+            pl = cfg.get("plume")
+            if pl:
+                d.line([(hx, h[1] - r - 6), (hx - 5, h[1] - r - 4), (hx - 8, h[1] - r + 1)], fill=pl, width=2)
+    elif hat == "tall":  # 높은 관 — 장로
+        hc = cfg.get("hatc", C("#2A1E10"))
+        d.ellipse([hx - 9, h[1] - r - 1, hx + 9, h[1] - r + 3], fill=hc, outline=OUTLINE)
+        d.rectangle([hx - 4.5, h[1] - r - 8, hx + 4.5, h[1] - r + 1], fill=hc, outline=OUTLINE)
+        d.line([(hx - 4, h[1] - r - 3), (hx + 4, h[1] - r - 3)], fill=cfg.get("helmband", C("#E0B838")), width=1)
+        d.point([(hx, h[1] - r - 6)], fill=cfg.get("helmband", C("#E0B838")))
+
     # 7) 소품 — 목에 건 부적 (우치)
     if cfg.get("charm"):
         n = j["neck"]
@@ -475,6 +595,11 @@ def draw_char(cfg, p, magi_only=False, anim=None):
     arm(d, j["sh_f"], j["elbow_f"], j["hand_f"], 4, sleeve, cfg)
     d.ellipse([j["hand_f"][0] - 2, j["hand_f"][1] - 2,
                j["hand_f"][0] + 2, j["hand_f"][1] + 2], fill=skin)
+    pad = cfg.get("pad")
+    if pad:
+        sp_ = j["sh_f"]
+        d.ellipse([sp_[0] - 3.5, sp_[1] - 3, sp_[0] + 3.5, sp_[1] + 2.5], fill=pad, outline=OUTLINE)
+        d.polygon([(sp_[0] - 1, sp_[1] - 3), (sp_[0] + 1, sp_[1] - 3), (sp_[0], sp_[1] - 6)], fill=shade(pad, 1.6), outline=OUTLINE)
     wp = cfg.get("weapon", "none")
     if wp == "sword" and cfg.get("sheathed") and anim not in cfg.get("drawn_in", ()):
         draw_hwando(d, j["hand_f"], j["armang_f"], cfg)
@@ -674,23 +799,91 @@ CHARS = {
                  skin=C("#E8C9A0"), hair=C("#1A1418"), sash=MAGI_PURPLE,
                  vest=C("#C9B6C6"), weapon="dual", topknot=True,
                  hem=9, hemw=4, blade=C("#C0B0CE"), eye=C("#8A3A6A")),
-    # ── 잡몹 (색 변경만으로 재활용)
-    "mob_sword": dict(robe=C("#3A5A7A"), sleeve=C("#4A6E92"), pants=C("#2A4258"),
-                      skin=C("#D8BC98"), hair=C("#1A1620"), weapon="sword",
-                      hat="gat", hatc=C("#1E1A24"), hem=7, hemw=3,
-                      blade=C("#AEB8C2")),
-    "mob_sword_dark": dict(robe=C("#332A3C"), sleeve=C("#42364E"), pants=C("#221C2C"),
-                           skin=C("#C0B0A8"), hair=C("#12101A"), weapon="sword",
-                           hat="gat", hatc=C("#141018"), mask=C("#12101A"),
-                           eye=MAGI_GREEN, hem=7, hemw=3, blade=C("#9AA4AE")),
-    "mob_bow": dict(robe=C("#4A6A5A"), sleeve=C("#5C806E"), pants=C("#33503F"),
-                    skin=C("#D8BC98"), hair=C("#1A1620"), weapon="bow",
-                    hat="gat", hatc=C("#1E1A24"), hem=5, hemw=2),
-    "mob_mage": dict(robe=C("#5A3A6A"), sleeve=C("#6E4A80"), pants=C("#412A4E"),
-                     skin=C("#CDBAA8"), hair=C("#160F1A"), weapon="staff",
-                     hat="gat", hatc=C("#1A1220"), mask=C("#160F1A"),
-                     eye=MAGI_GREEN, hem=12, hemw=6, orb=MAGI_PURPLE),
+    # ══ 적 — 계급·무기·복식마다 색과 생김새가 다르다 (참고: 조선 수문군 복식·구군복·털 갑옷·전립 꿩깃) ══
+    # 잡병(진홍): 붉은 비단 철릭 + 검은 전립(꿩깃 V) + 구슬 목걸이 + 칼
+    "mob_sword": dict(robe=C("#C81E2A"), sleeve=C("#E03A40"), sleeve_b=C("#861018"), forearm=C("#F2E8D2"),
+                      pants=C("#22181C"), pants_b=C("#140E10"), boot=C("#17151B"),
+                      skin=C("#D8B890"), hair=C("#1A1418"), hat="jeonlip2", hatc=C("#1E1A20"),
+                      feather=(C("#D08A30"), C("#3A2418")), beads=[C("#F0B020"), C("#E04A30"), C("#F0D080")],
+                      sash=C("#18141A"), beard=(C("#1A1418"), 3), weapon="sword", blade=C("#B8C2CC"),
+                      hem=12, hemw=5, pleats=True),
+    # 무사(주황): 금징 박힌 털 두른 갑옷 + 투구 + 검은 장갑 + 큰 칼
+    "mob_sword_dark": dict(robe=C("#E2701A"), sleeve=C("#F28C32"), sleeve_b=C("#9A4A10"), forearm=C("#1A1618"),
+                           pants=C("#2A2024"), pants_b=C("#140E10"), boot=C("#17151B"),
+                           skin=C("#D0AE88"), hair=C("#1A1418"), hat="helmet", helmc=C("#2E2E3A"),
+                           spike=C("#E0B848"), helmband=C("#E0B848"), plume=C("#C8202A"),
+                           studs=C("#F4CC58"), fur=C("#EBDDB8"), fur_collar=C("#EBDDB8"),
+                           sash=C("#3A2A1A"), beard=(C("#1A1418"), 3), weapon="sword",
+                           blade=C("#D0D8E2"), bladelen=24, hem=12, hemw=5),
+    # 궁수(연두): 녹색 쾌자 + 벙거지 + 등 뒤 동개(화살통) + 흰 끝 활
+    "mob_bow": dict(robe=C("#46B428"), sleeve=C("#66D23C"), sleeve_b=C("#2A7814"), forearm=C("#EEE8D2"),
+                    pants=C("#26361C"), pants_b=C("#16220F"), boot=C("#17151B"),
+                    skin=C("#D8BC98"), hair=C("#1A1418"), hat="beonggeoji", hatc=C("#2A5A1C"),
+                    quiver=True, sash=C("#2A2018"), weapon="bow", bowc=C("#3A2A1A"), bowtip=C("#F0ECD8"),
+                    hem=7, hemw=3),
+    # 술사(자홍): 자홍 도포 + 먹갓 + 복면 + 허리에 부적 띠 + 자홍 구슬 지팡이
+    "mob_mage": dict(robe=C("#C02AA8"), sleeve=C("#E04CC8"), sleeve_b=C("#78186A"),
+                     pants=C("#3A1A3A"), pants_b=C("#240F24"), skin=C("#D6C2B4"), hair=C("#160F1A"),
+                     weapon="staff", hat="gat", hatc=C("#241028"), mask=C("#1A0E1E"),
+                     eye=C("#FF60E0"), eyeglow=True, talismans=True, sash=C("#F0E0F0"),
+                     hem=12, hemw=6, pleats=True, orb=C("#FF40E0")),
+    # 방패병(청록): 청록 비단 + 전립 + 오색 구슬 + 창 (호랑이 방패는 게임에서 따로 그린다)
+    "mob_shield": dict(robe=C("#10B496"), sleeve=C("#2CD0B0"), sleeve_b=C("#0A7A68"), forearm=C("#F2F0E4"),
+                       pants=C("#1A2A28"), pants_b=C("#0E1A18"), boot=C("#17151B"),
+                       skin=C("#D8B890"), hair=C("#1A1418"), hat="jeonlip2", hatc=C("#22201E"),
+                       feather=(C("#B0702A"), C("#2A1A12")),
+                       beads=[C("#E04A30"), C("#F0C020"), C("#3AB840"), C("#F0F0F0")],
+                       sash=C("#1A1618"), beard=(C("#1A1418"), 3), weapon="spear", blade=C("#C9D2DC"),
+                       hem=13, hemw=5, pleats=True),
+    # 호법(보라): 털 두건 + 뾰족한 어깨갑 + 자색 갑옷 + 언월도
+    "mob_hobeop": dict(robe=C("#6A2AC0"), sleeve=C("#8A4AE0"), sleeve_b=C("#46187E"), forearm=C("#1E1230"),
+                       pants=C("#241838"), pants_b=C("#140C22"), boot=C("#17151B"),
+                       skin=C("#CDBAD8"), hood=C("#5A22A8"), fur=C("#D8C8F0"), pad=C("#2A1A44"),
+                       studs=C("#D8B0FF"), mask=C("#1A0E2A"), eye=C("#E0A0FF"), eyeglow=True,
+                       sash=C("#241838"), weapon="glaive", blade=C("#C8C0E0"), pole=C("#2A1A44"),
+                       tassel=C("#B02AE0"), hem=12, hemw=5),
+    # 장로(황금): 높은 관 + 흰 수염 + 금빛 비단 + 화려한 허리띠 + 금검
+    "mob_elder": dict(robe=C("#E0A818"), sleeve=C("#F4CC3C"), sleeve_b=C("#A07810"), forearm=C("#7A4A10"),
+                      pants=C("#5A3A10"), pants_b=C("#3A2408"), boot=C("#17151B"),
+                      skin=C("#D8B890"), hair=C("#E8E8E8"), hat="tall", hatc=C("#2A1E10"), helmband=C("#F4CC3C"),
+                      beard=(C("#F0F0F0"), 6), sash2=(C("#7A4A10"), C("#FFE080"), C("#C02A2A")),
+                      studs=C("#FFF0A0"), fur_collar=C("#FFF4D0"), weapon="sword", blade=C("#F0D878"),
+                      bladelen=23, hem=13, hemw=6, pleats=True, hem_trim=C("#C02A2A")),
+    # 신궁(주홍): 붉은 털 갑옷 + 붉은 술 투구 + 동개 + 금빛 활
+    "mob_bow_elite": dict(robe=C("#F04A14"), sleeve=C("#FF6A30"), sleeve_b=C("#A02A08"), forearm=C("#1A1618"),
+                          pants=C("#2A2024"), pants_b=C("#140E10"), boot=C("#17151B"),
+                          skin=C("#D0AE88"), hair=C("#1A1418"), hat="helmet", helmc=C("#2A2A34"),
+                          spike=C("#E0B848"), helmband=C("#E0B848"), plume=C("#E02020"),
+                          studs=C("#F4CC58"), fur=C("#EBDDB8"), fur_collar=C("#EBDDB8"), quiver=True,
+                          sash=C("#3A2A1A"), weapon="bow", bowc=C("#2A1A14"), bowtip=C("#F0C050"),
+                          hem=11, hemw=4),
+    # 빙술사(하늘): 하늘빛 비단 + 흰 서리갓 + 흰 털 깃·밑단 + 얼음 지팡이
+    "mob_frost": dict(robe=C("#22B0E8"), sleeve=C("#58D0FF"), sleeve_b=C("#1478A8"),
+                      pants=C("#1A6A8A"), pants_b=C("#104A60"), skin=C("#DCEAF0"), hair=C("#DDF2FF"),
+                      weapon="staff", hat="gat", hatc=C("#E4F6FF"), mask=C("#BEE6F6"),
+                      eye=C("#10C8FF"), eyeglow=True, fur=C("#F4FCFF"), fur_collar=C("#F4FCFF"),
+                      studs=C("#BFEFFF"), sash=C("#EAF8FF"), hem=12, hemw=6, pleats=True, orb=C("#80F0FF")),
+    # 빙갑병(흰): 서리 갑옷 + 얼음 투구 + 뾰족 어깨갑 + 푸른 칼
+    "mob_ice_guard": dict(robe=C("#DCEEFA"), sleeve=C("#F0F8FF"), sleeve_b=C("#98B8D0"), forearm=C("#7A98B0"),
+                          pants=C("#8AA8C0"), pants_b=C("#5E7890"), boot=C("#5A7890"),
+                          skin=C("#D8E4EC"), hair=C("#CFE6F6"), hat="helmet", helmc=C("#9CB8D0"),
+                          spike=C("#E8F8FF"), helmband=C("#7CC8F0"), plume=C("#7CC8F0"),
+                          pad=C("#B8D0E4"), studs=C("#7CC8F0"), fur=C("#FFFFFF"), fur_collar=C("#FFFFFF"),
+                          sash=C("#5A7890"), weapon="sword", blade=C("#BFEFFF"), bladelen=22,
+                          hem=11, hemw=5, pleats=True, hem_trim=C("#7CC8F0")),
+    # 염라장로(진분홍): 뿔 투구 + 검붉은 갑옷 + 가시 어깨갑 + 검붉은 큰 칼
+    "mob_hell": dict(robe=C("#C80C66"), sleeve=C("#E83A8C"), sleeve_b=C("#7A0640"), forearm=C("#1E1018"),
+                     pants=C("#2A1020"), pants_b=C("#16080F"), boot=C("#17151B"),
+                     skin=C("#C8A8A0"), hair=C("#1A1418"), hat="horned", helmc=C("#1E1018"), horn=C("#E8E0D0"),
+                     helmband=C("#E8B040"), pad=C("#1E1018"), studs=C("#F0C050"), fur_collar=C("#2A1A22"),
+                     eye=C("#FFE040"), eyeglow=True, beard=(C("#701030"), 4),
+                     sash2=(C("#1E1018"), C("#E8B040"), C("#FF3060")), weapon="sword", blade=C("#E04A60"),
+                     bladelen=26, hem=13, hemw=6, pleats=True, edge=C("#1E1018")),
 }
+
+for _n in ("mob_sword", "mob_sword_dark", "mob_bow", "mob_mage", "mob_shield", "mob_hobeop", "mob_elder",
+           "mob_bow_elite", "mob_frost", "mob_ice_guard", "mob_hell"):
+    CHARS[_n].setdefault("hairb", -2)      # 눈이 살색 위에 보이도록
 
 YOMUL = dict(robe=C("#241E30"))
 

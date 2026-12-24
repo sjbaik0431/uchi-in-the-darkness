@@ -98,6 +98,27 @@
     "mob_mage": {
       "sheet": "mob_mage.png"
     },
+    "mob_shield": {
+      "sheet": "mob_shield.png"
+    },
+    "mob_hobeop": {
+      "sheet": "mob_hobeop.png"
+    },
+    "mob_elder": {
+      "sheet": "mob_elder.png"
+    },
+    "mob_bow_elite": {
+      "sheet": "mob_bow_elite.png"
+    },
+    "mob_frost": {
+      "sheet": "mob_frost.png"
+    },
+    "mob_ice_guard": {
+      "sheet": "mob_ice_guard.png"
+    },
+    "mob_hell": {
+      "sheet": "mob_hell.png"
+    },
     "yomul": {
       "sheet": "yomul.png"
     }

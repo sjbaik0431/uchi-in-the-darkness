@@ -1196,14 +1196,23 @@ U.Enemy.prototype.draw = function (ctx, cx, cy) {
   this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, sc);
   if (tc && !this.dead) ctx.restore();
   if (this.frozen > 0) ctx.restore();
-  if (d.shield && !this.shieldBroken && !this.dead) {          // 방패
-    var sx = (this.face > 0 ? this.x + this.w - 3 : this.x - 5) - cx, sy = this.y + 8 - cy;
+  if (d.shield && !this.shieldBroken && !this.dead) {          // 방패 — 수문군의 호랑이 둥근 방패
+    var sk = (U.SHIELDSKIN && U.SHIELDSKIN[d.sprite]) || U.SHIELDSKIN.mob_shield;
+    var scx = (this.face > 0 ? this.x + this.w + 1 : this.x - 1) - cx, scy = this.y + 14 - cy, R0 = 11;
+    var flash = this.blockT > 0;
     ctx.save();
-    ctx.fillStyle = this.blockT > 0 ? '#ffffff' : '#5b7db0';
-    ctx.fillRect(sx, sy, 8, 24);
-    ctx.fillStyle = '#9fc0ee'; ctx.fillRect(sx + (this.face > 0 ? 5 : 0), sy, 3, 24);
-    ctx.strokeStyle = '#1c2a44'; ctx.lineWidth = 1; ctx.strokeRect(sx + .5, sy + .5, 7, 23);
-    ctx.fillStyle = '#e8d890'; ctx.fillRect(sx + 3, sy + 10, 2, 4);
+    ctx.fillStyle = '#17151b'; ctx.beginPath(); ctx.arc(scx, scy, R0 + 1, 0, 6.3); ctx.fill();
+    for (var q = 0; q < 8; q++) {                                  // 오색 테두리
+      ctx.fillStyle = flash ? '#ffffff' : sk.ring[q % sk.ring.length];
+      ctx.beginPath(); ctx.moveTo(scx, scy); ctx.arc(scx, scy, R0, q * .785, (q + 1) * .785); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = flash ? '#ffffff' : sk.face; ctx.beginPath(); ctx.arc(scx, scy, R0 - 3, 0, 6.3); ctx.fill();
+    if (!flash) {                                                  // 호랑이 얼굴: 눈 · 코 · 입
+      ctx.fillStyle = '#fff'; ctx.fillRect(scx - 5, scy - 4, 3, 2); ctx.fillRect(scx + 2, scy - 4, 3, 2);
+      ctx.fillStyle = '#d02828'; ctx.fillRect(scx - 3, scy + 1, 6, 3);
+      ctx.fillStyle = '#fff'; ctx.fillRect(scx - 3, scy + 1, 1, 1); ctx.fillRect(scx + 2, scy + 1, 1, 1);
+      ctx.fillStyle = '#17151b'; ctx.fillRect(scx - 1, scy - 2, 2, 2);
+    }
     ctx.restore();
   }
   if (this.mv && !this.dead && this.t < this.wind) {            // 공격 예고 — 머리 위 표식

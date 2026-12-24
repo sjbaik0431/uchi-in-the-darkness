@@ -134,7 +134,8 @@ U.loadImage = function (src) {
 U.loadSprites = function () {
   var names = ['uchi', 'uchi_magi', 'gildong', 'janggeum', 'janggeum_spirit',
     'mooyoung', 'seolran', 'suil', 'mob_sword', 'mob_sword_dark',
-    'mob_bow', 'mob_mage', 'yomul'];
+    'mob_bow', 'mob_mage', 'mob_shield', 'mob_hobeop', 'mob_elder', 'mob_bow_elite',
+    'mob_frost', 'mob_ice_guard', 'mob_hell', 'yomul'];
   // 애니메이션 행 정의 — spritegen.py 의 ANIM_ORDER 와 일치해야 한다
   var order = ['idle', 'walk', 'run', 'jump', 'fall', 'atk1', 'atk2', 'atk3',
     'dash', 'guard', 'hurt', 'death', 'wire', 'cast', 'turn'];
@@ -147,20 +148,9 @@ U.loadSprites = function () {
       U.sprites[n] = new U.Sprite(img, anims);
     });
   })).then(function () {
-    // 적은 주인공(남색·갈색 계열)과 확연히 구분되도록 선명한 원색으로 물들인다.
-    // 파생 종류는 원본에서 먼저 만들고, 기본 종류는 같은 이름 위에 덮어쓴다.
+    // 적은 종류마다 복식·무기·색이 다른 고유 도트(assets/sprites/mob_*.png)를 쓴다.
+    // 요물만 비인간형이라 색조 변환으로 독초빛을 입힌다.
     var R = U.recolorSprite;
-    R('mob_sword',      'mob_shield',   '#00d8b0', .28);   // 방패병 — 청록
-    R('mob_sword_dark', 'mob_hobeop',   '#a030ff', .30);   // 호법 — 보라
-    R('mob_sword_dark', 'mob_elder',    '#ffc000', .42);   // 장로 — 황금
-    R('mob_mage',       'mob_frost',    '#10c8ff', .30);   // 빙술사 — 하늘색
-    R('mob_sword',      'mob_ice_guard','#d8f6ff', .50);   // 빙갑병 — 서리빛 흰색
-    R('mob_bow',        'mob_bow_elite','#ff5a14', .30);   // 신궁 — 주홍
-    R('mob_sword_dark', 'mob_hell',     '#ff1480', .30);   // 염라장로 — 진분홍
-    R('mob_sword',      'mob_sword',    '#ff2038', .28);   // 잡병 — 진홍
-    R('mob_sword_dark', 'mob_sword_dark','#ff8a00', .28);  // 무사 — 주황
-    R('mob_bow',        'mob_bow',      '#50e040', .26);   // 궁수 — 연두
-    R('mob_mage',       'mob_mage',     '#ff30e0', .28);   // 술사 — 자홍
     R('yomul',          'yomul',        '#c8ff10', .55);   // 요물 — 독초 연두빛 노랑
   });
 };
@@ -181,6 +171,12 @@ U.recolorSprite = function (from, to, hex, lift) {
 };
 
 // 적 윤곽 발광색 — 한눈에 '적'임을 알아보게 한다
+U.SHIELDSKIN = {   // 방패 무늬 — 종류별 색
+  mob_shield:    { ring: ['#e04a30', '#f0c020', '#3ab840', '#3a78c8'], face: '#2f9a90' },
+  mob_ice_guard: { ring: ['#bfeaff', '#ffffff', '#7cc8f0', '#e8f8ff'], face: '#8cc8ec' },
+  mob_elder:     { ring: ['#ffd860', '#c02a2a', '#fff0a0', '#7a4a10'], face: '#c8901c' },
+  mob_hell:      { ring: ['#c80c66', '#1e1018', '#ff3060', '#e8b040'], face: '#5a1030' }
+};
 U.TEAMCOL = { mob_sword: '#ff2038', mob_sword_dark: '#ff8a00', mob_bow: '#50e040', mob_mage: '#ff30e0', yomul: '#c8ff10',
   mob_shield: '#00d8b0', mob_hobeop: '#a030ff', mob_elder: '#ffc000', mob_frost: '#10c8ff', mob_ice_guard: '#d8f6ff',
   mob_bow_elite: '#ff5a14', mob_hell: '#ff1480' };
