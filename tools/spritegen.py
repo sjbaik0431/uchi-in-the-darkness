@@ -375,6 +375,71 @@ def draw_bow_drawn(d, bow, cfg, shaft=C("#EADCB0")):
     d.ellipse([g[0] - 1.6, g[1] - 1.6, g[0] + 1.6, g[1] + 1.6], fill=C("#C9A55A"), outline=OUTLINE)
 
 
+
+# ---------------------------------------------------------------- 검 휘두르기 (롱소드 14가지 자세 참고)
+# 양손으로 쥔 검, 넓게 벌린 다리, 몸 전체로 베는 동작. 자세 이름은 사진 속 가드 명칭을 따른다.
+SWORD_ANIMS = ("atk1", "atk2", "atk3")
+# (진행도, 검 각도(0=아래·90=앞·180=위, 음수/270=뒤), 손 위치(어깨 기준 x,y), 몸 기울기, 앞무릎 굽힘, 몸 낮춤)
+SWORD_KEYS = {
+    # 뒤 오른쪽 가드(어깨 뒤로 젖힌 검) → 머리 위를 지나 → 중단 가드로 내려 베기 → 하단 마무리
+    "atk1": [(0.00, 250, (1.5, -5.5), -8, 5, 1.0),
+             (0.25, 168, (3.5, -9.0), 0, 6, 0.5),
+             (0.50, 104, (10.0, -1.0), 14, 10, 0.0),
+             (0.75, 70, (10.0, 3.0), 18, 12, 0.5),
+             (1.00, 66, (10.0, 3.5), 16, 11, 0.5)],
+    # 낮은 왼쪽 가드에서 올려 베기: 아래 뒤 → 앞 → 위
+    "atk2": [(0.00, -48, (2.0, 5.0), 4, 8, 1.5),
+             (0.25, 4, (6.5, 5.5), 10, 10, 1.0),
+             (0.50, 82, (11.0, 0.0), 16, 11, 0.0),
+             (0.75, 128, (9.5, -6.0), 10, 8, 0.0),
+             (1.00, 134, (9.0, -6.5), 8, 7, 0.0)],
+    # 높은 가드 → 크게 젖혀 → 온몸으로 내려치기 → 낮은 가드
+    "atk3": [(0.00, 178, (2.0, -9.5), -6, 5, 1.5),
+             (0.17, 232, (1.0, -8.0), -12, 4, 2.0),
+             (0.33, 258, (0.0, -6.0), -14, 4, 2.0),
+             (0.50, 140, (6.0, -8.5), 2, 8, 1.0),
+             (0.67, 82, (12.0, 1.0), 22, 13, 0.0),
+             (0.83, 48, (10.5, 5.0), 24, 14, 0.5),
+             (1.00, 46, (10.5, 5.5), 22, 13, 0.5)],
+}
+
+
+def _ease(u):
+    return u * u * (3 - 2 * u)
+
+
+def sword_override(anim, f):
+    """프레임 진행도 f(0..1) -> (몸 포즈, 검 각도, 손 위치)"""
+    ks = SWORD_KEYS[anim]
+    a, b = ks[0], ks[-1]
+    for k0, k1 in zip(ks, ks[1:]):
+        if k0[0] <= f <= k1[0]:
+            a, b = k0, k1
+            break
+    u = _ease(min(1.0, max(0.0, (f - a[0]) / max(1e-6, b[0] - a[0]))))
+    th = lerp(a[1], b[1], u)
+    g = (lerp(a[2][0], b[2][0], u), lerp(a[2][1], b[2][1], u))
+    lean = lerp(a[3], b[3], u)
+    kf = lerp(a[4], b[4], u)
+    low = lerp(a[5], b[5], u)
+    pose = dict(lean=lean * 0.6, hipB=-20 - 0.3 * abs(lean), kneeB=6 + low * 2, hipF=19 + 0.3 * abs(lean), kneeF=kf,
+                head=-1, dx=0.3 * lean * 0.1, dy=low)
+    return pose, th, g
+
+
+def sword_arms(j, th, g):
+    """양손 모두 검 손잡이에 — 앞손은 코등이 쪽, 뒤손은 자루 끝 쪽"""
+    sh = j["shoulder"]
+    hf = (sh[0] + g[0], sh[1] + g[1])
+    r = math.radians(th)
+    dirv = (math.sin(r), math.cos(r))
+    hb = (hf[0] - dirv[0] * 3.4, hf[1] - dirv[1] * 3.4)
+    j["hand_f"], j["hand_b"] = hf, hb
+    j["elbow_f"] = ((sh[0] + hf[0]) / 2 + 0.6, (sh[1] + hf[1]) / 2 + 2.2)
+    j["elbow_b"] = ((sh[0] + hb[0]) / 2 - 1.2, (sh[1] + hb[1]) / 2 + 2.6)
+    j["armang_f"] = th
+
+
 # ---------------------------------------------------------------- 캐릭터 렌더
 def draw_char(cfg, p, magi_only=False, anim=None):
     """포즈 p로 캐릭터 1프레임 렌더. magi_only=True면 마기 문양 오버레이만."""
@@ -383,9 +448,14 @@ def draw_char(cfg, p, magi_only=False, anim=None):
     bowmode = (cfg.get("weapon") == "bow" and anim in BOW_ANIMS and not magi_only)
     if bowmode:
         p, _dw, _rel, _aim = bow_override(anim, p.get("_f", 0.0))
+    swmode = (cfg.get("weapon") == "sword" and anim in SWORD_ANIMS)
+    if swmode:
+        p, _th, _g = sword_override(anim, p.get("_f", 0.0))
     j = skeleton(p)
     if bowmode:
         bow_arms(j, _dw, _rel, _aim)
+    if swmode:
+        sword_arms(j, _th, _g)
     yw = math.radians(p.get("yaw", 0.0))
     cs, sn = math.cos(yw), math.sin(yw)      # cs=1 옆모습 · cs=0 정면
 
@@ -427,7 +497,7 @@ def draw_char(cfg, p, magi_only=False, anim=None):
             d.point([(qb[0] + dx, qb[1] + dy)], fill=C("#F0E8D0"))
 
     # 1) 뒤쪽 팔 · 뒤쪽 다리
-    if not bowmode:
+    if not (bowmode or swmode):
         arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve_b, cfg, back=True)
     limb(d, j["pel_b"], j["knee_b"], j["foot_b"], 5, cfg.get("pants_b", robe_b))
     d.ellipse([j["foot_b"][0] - 3, j["foot_b"][1] - 2,
@@ -669,6 +739,9 @@ def draw_char(cfg, p, magi_only=False, anim=None):
         opened = anim in cfg.get("falcon_open", ())
         draw_falcon(d, (hx - 11 * cs - 1.5 * sn, h[1] + 5.5 - (2 if opened else 0)), opened)
 
+    if swmode:    # 양손 쥠 — 뒤손(자루 끝)도 몸 앞쪽에 보이게
+        arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve, cfg)
+        d.ellipse([j["hand_b"][0] - 1.8, j["hand_b"][1] - 1.8, j["hand_b"][0] + 1.8, j["hand_b"][1] + 1.8], fill=skin)
     if bowmode:   # 시위를 당기는 팔 — 얼굴 앞쪽(손이 뺨에 닿는다)
         arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve, cfg)
         d.ellipse([j["hand_b"][0] - 1.6, j["hand_b"][1] - 1.6, j["hand_b"][0] + 1.6, j["hand_b"][1] + 1.6], fill=skin)
@@ -1000,7 +1073,7 @@ def main():
         print("  생성:", name + ".png")
 
     # 우치 마기 문양 오버레이 (게임 내에서 알파를 조절해 합성)
-    sheet, _ = build_sheet(lambda a, p: draw_char(CHARS["uchi"], p, magi_only=True))
+    sheet, _ = build_sheet(lambda a, p: draw_char(CHARS["uchi"], p, magi_only=True, anim=a))
     sheet.save(os.path.join(OUT, "uchi_magi.png"))
     manifest["chars"]["uchi"]["magi"] = "uchi_magi.png"
     print("  생성: uchi_magi.png")
