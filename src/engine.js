@@ -137,8 +137,8 @@ U.loadSprites = function () {
     'mob_bow', 'mob_mage', 'yomul'];
   // 애니메이션 행 정의 — spritegen.py 의 ANIM_ORDER 와 일치해야 한다
   var order = ['idle', 'walk', 'run', 'jump', 'fall', 'atk1', 'atk2', 'atk3',
-    'dash', 'guard', 'hurt', 'death', 'wire', 'cast'];
-  var counts = { idle: 4, walk: 6, run: 6, jump: 2, fall: 2, atk1: 4, atk2: 4, atk3: 6, dash: 4, guard: 2, hurt: 2, death: 6, wire: 3, cast: 4 };
+    'dash', 'guard', 'hurt', 'death', 'wire', 'cast', 'turn'];
+  var counts = { idle: 4, walk: 6, run: 6, jump: 2, fall: 2, atk1: 4, atk2: 4, atk3: 6, dash: 4, guard: 2, hurt: 2, death: 6, wire: 3, cast: 4, turn: 5 };
   var anims = {};
   order.forEach(function (n, i) { anims[n] = { row: i, frames: counts[n] }; });
 

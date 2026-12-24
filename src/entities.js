@@ -485,7 +485,12 @@ U.Player.prototype.update = function (dt, w) {
 
   if (ctrl) {
     var ax = (In.held('right') ? 1 : 0) - (In.held('left') ? 1 : 0);
-    if (ax !== 0) { this.face = ax; }
+    if (ax !== 0) {
+      if (ax !== this.face && this.onGround && (this.state === 'idle' || this.state === 'walk' || this.state === 'run')) {
+        this.turnT = U.TURN_DUR; this.turnOld = this.face;       // 몸을 돌리는 연출 시작
+      }
+      this.face = ax;
+    }
     var target = ax * this.speed * (this.maimT > 0 ? .7 : 1);
     this.vx = U.lerp(this.vx, target, (this.onGround ? 14 : 7) * dt);
 
@@ -602,7 +607,12 @@ U.Player.prototype.update = function (dt, w) {
   this.animate(dt);
 };
 
+U.TURN_DUR = 0.28;      // 몸 돌리기 연출 시간(초) — 옆모습→정면→반대쪽 옆모습, 9프레임
 U.Player.prototype.animate = function (dt) {
+  if (this.turnT > 0) {
+    this.turnT -= dt;
+    if (!this.onGround || !(this.state === 'idle' || this.state === 'walk' || this.state === 'run')) this.turnT = 0;
+  }
   var speed = { idle: 6, walk: 10, run: 13, atk1: 16, atk2: 16, atk3: 13,
     dash: 16, hurt: 8, death: 8, guard: 5, wire: 10, jump: 6, fall: 6 }[this.state] || 8;
   this.ft += dt * speed;
@@ -632,13 +642,21 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
   var x = this.x + this.w / 2 - D / 2 - cx, y = this.y + this.h - D + 4 * U.S * sc - cy;
   var flick = this.iframe > 0 && Math.floor(this.iframe * 30) % 2 === 0;
   if (flick) ctx.globalAlpha = .45;
-  this.spr.draw(ctx, x, y, this.state, this.frame, this.face < 0, undefined, sc);
+  var drawAnim = this.state, drawFrame = this.frame, drawFlip = this.face < 0;
+  if (this.turnT > 0 && this.spr.anims.turn && !this.dead) {
+    var N = this.spr.anims.turn.frames, tot = N * 2 - 1;
+    var k = Math.min(tot - 1, Math.floor((1 - this.turnT / U.TURN_DUR) * tot));
+    drawAnim = 'turn';
+    if (k < N) { drawFrame = k; drawFlip = this.turnOld < 0; }          // 이전 방향 → 정면
+    else { drawFrame = tot - 1 - k; drawFlip = this.face < 0; }          // 정면 → 새 방향
+  }
+  this.spr.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, undefined, sc);
   // 마기 문양 오버레이 — 마기가 오를수록 진해진다
   if (this.who === 'uchi') {
     var m = this.g.save.magi;
     if (m > 8) {
       var al = U.clamp((m - 8) / 70, 0, 1);
-      U.sprites.uchi_magi.draw(ctx, x, y, this.state, this.frame, this.face < 0, al, sc);
+      U.sprites.uchi_magi.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, al, sc);
     }
   }
   ctx.globalAlpha = 1;

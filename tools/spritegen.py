@@ -57,7 +57,7 @@ def pt(o, ang, ln, up=False):
 
 
 def skeleton(p):
-    """포즈 dict -> 관절 좌표 dict"""
+    """포즈 dict -> 관절 좌표 dict.  p['yaw'] (도): 0=옆모습, 90=정면(몸 돌리는 중)"""
     d = (p.get("dx", 0.0), p.get("dy", 0.0))
     pelvis = (PELVIS[0] + d[0], PELVIS[1] + d[1])
     lean = p.get("lean", 0.0)
@@ -75,6 +75,27 @@ def skeleton(p):
         hand = pt(elb, p.get(so, 0.0) + p.get(eo, 0.0), L_FARM)
         j["elbow_" + side], j["hand_" + side] = elb, hand
         j["armang_" + side] = p.get(so, 0.0) + p.get(eo, 0.0)
+    j["sh_b"] = j["sh_f"] = sh
+    j["pel_b"] = j["pel_f"] = pelvis
+
+    yaw = p.get("yaw", 0.0)
+    if yaw:
+        r = math.radians(yaw)
+        cs, sn = math.cos(r), math.sin(r)
+        px = pelvis[0]
+
+        def sq(q, off=0.0):          # x 를 몸 중심 쪽으로 눌러 주고, 좌우로 벌려 준다
+            return (px + (q[0] - px) * cs + off * sn, q[1])
+
+        for k in ("neck", "head", "shoulder"):
+            j[k] = sq(j[k])
+        for side, sg in (("b", -1), ("f", 1)):
+            j["knee_" + side] = sq(j["knee_" + side], sg * 2.6)
+            j["foot_" + side] = sq(j["foot_" + side], sg * 3.0)
+            j["elbow_" + side] = sq(j["elbow_" + side], sg * 6.5)
+            j["hand_" + side] = sq(j["hand_" + side], sg * 7.5)
+            j["sh_" + side] = sq(sh, sg * 4.4)
+            j["pel_" + side] = sq(pelvis, sg * 2.2)
     return j
 
 
@@ -127,10 +148,14 @@ def draw_bow(d, hand, ang, cfg):
     cx, cy = pt(hand, ang, 4)   # 몸통을 가리지 않도록 손 앞쪽으로 밀어낸다
     a0 = ang - 100
     box = [cx - r, cy - r, cx + r, cy + r]
-    d.arc(box, a0, a0 + 200, fill=C("#5A3A22"), width=3)
+    d.arc(box, a0, a0 + 200, fill=cfg.get("bowc", C("#5A3A22")), width=3)
     t1 = pt(hand, ang - 100, r)
     t2 = pt(hand, ang + 100, r)
     d.line([t1, t2], fill=C("#E4DCC8"), width=1)
+    tip = cfg.get("bowtip")
+    if tip:   # 붉은 줌통과 활고자
+        d.point([t1], fill=tip)
+        d.point([t2], fill=tip)
 
 
 def draw_staff(d, hand, ang, cfg):
@@ -170,12 +195,96 @@ WEAPONS = {
 }
 
 
+# ---------------------------------------------------------------- 보조 그리기
+def lerp2(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def draw_hwando(d, hand, ang, cfg):
+    """환도(칼집에 든 검) — 검은 칼집 · 금 장식 · 검은 감긴 손잡이"""
+    gold = C("#C9A55A")
+    tip = pt(hand, ang, 23)
+    grip = pt(hand, ang + 180, 6)
+    seg(d, hand, grip, 3, C("#1A1820"))                       # 손잡이
+    for t in (0.35, 0.7):
+        q = lerp2(hand, grip, t)
+        d.point([q], fill=C("#5A5664"))
+    d.point([pt(hand, ang + 180, 7)], fill=gold)              # 목걸이(칼자루 끝)
+    seg(d, pt(hand, ang + 90, 4), pt(hand, ang - 90, 4), 3, gold)   # 코등이
+    seg(d, hand, tip, 4, C("#1C1A20"))                        # 칼집
+    d.line([hand, tip], fill=C("#46404E"), width=1)
+    for t in (0.40, 0.72):                                    # 금 띠쇠
+        q = lerp2(hand, tip, t)
+        d.line([pt(q, ang + 90, 2), pt(q, ang - 90, 2)], fill=gold, width=1)
+    d.point([tip], fill=gold)                                  # 칼끝 장식
+
+
+def draw_plume(d, h, lean, cs):
+    """전립 꿩깃 — 뒤로 휘날리는 갈색 줄무늬 깃, 끝은 청록"""
+    def Q(a, ln):
+        q = pt(h, lean + a, ln, up=True)
+        return (h[0] + (q[0] - h[0]) * cs, q[1])
+    pts = [Q(-10, 10.5), Q(-46, 14.5), Q(-78, 17.5), Q(-98, 19.5)]
+    gold, dark, teal = C("#C79A44"), C("#5A3A20"), C("#2F8F86")
+    d.line(pts[:3], fill=gold, width=2)
+    d.line(pts[2:], fill=teal, width=2)
+    for a, b in zip(pts, pts[1:]):
+        n = int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2.4)
+        for k in range(1, n + 1):
+            q = lerp2(a, b, k / (n + 1.0))
+            d.point([q], fill=dark)
+
+
+def draw_falcon(d, c, open_):
+    """길동 어깨 위의 매 (80% 크기)"""
+    x, y = c
+    k = 0.8
+    def Q(dx, dy):
+        return (x + dx * k, y + dy * k)
+    BR, DK, LT, YL = C("#9A7A58"), C("#4B3626"), C("#E4D4B4"), C("#F0C030")
+    d.polygon([Q(-3, 1), Q(-10, 5), Q(-9, 8), Q(-2, 4)], fill=DK, outline=OUTLINE)
+    d.ellipse([Q(-4, -2)[0], Q(-4, -2)[1], Q(3, 5)[0], Q(3, 5)[1]], fill=BR, outline=OUTLINE)
+    d.ellipse([Q(-1, 1)[0], Q(-1, 1)[1], Q(3, 5)[0], Q(3, 5)[1]], fill=LT)
+    if open_:   # 날개를 펼친다
+        d.polygon([Q(-1, -1), Q(-4, -9), Q(-11, -11), Q(-15, -6), Q(-11, -3), Q(-6, 0)], fill=BR, outline=OUTLINE)
+        d.line([Q(-4, -7), Q(-12, -8)], fill=DK, width=1)
+        d.line([Q(-5, -4), Q(-13, -5)], fill=DK, width=1)
+    else:       # 접은 날개
+        d.ellipse([Q(-6, -1)[0], Q(-6, -1)[1], Q(1, 4)[0], Q(1, 4)[1]], fill=DK)
+        d.line([Q(-5, 1), Q(-1, 2)], fill=BR, width=1)
+    d.ellipse([Q(1, -6)[0], Q(1, -6)[1], Q(6, -1)[0], Q(6, -1)[1]], fill=BR, outline=OUTLINE)
+    d.line([Q(2, -2), Q(5, -2)], fill=LT, width=1)
+    d.point([Q(4, -4)], fill=C("#141018"))
+    d.polygon([Q(6, -5), Q(9, -3), Q(6, -2)], fill=YL, outline=OUTLINE)
+
+
+def arm(d, a, b, c, w, col, cfg, back=False):
+    """소매 + (있다면) 팔뚝 색 · 완갑 · 문양"""
+    k = 0.62 if back else 1.0
+    fa = cfg.get("forearm")
+    fcol = shade(fa, k) if fa else col
+    seg(d, a, b, w, col)
+    seg(d, b, c, max(2, w - 1), fcol)
+    joint(d, b, w / 2.0, col)
+    br = cfg.get("bracer")
+    if br:
+        s0, s1 = lerp2(b, c, 0.28), lerp2(b, c, 0.86)
+        d.line([s0, s1], fill=shade(br[0], k), width=3)
+        d.line([s0, s1], fill=shade(br[1], k), width=1)
+    emb = cfg.get("emblem")
+    if emb:
+        q = lerp2(a, b, 0.5)
+        d.ellipse([q[0] - 1.4, q[1] - 1.4, q[0] + 1.4, q[1] + 1.4], fill=shade(emb, k))
+
+
 # ---------------------------------------------------------------- 캐릭터 렌더
-def draw_char(cfg, p, magi_only=False):
+def draw_char(cfg, p, magi_only=False, anim=None):
     """포즈 p로 캐릭터 1프레임 렌더. magi_only=True면 마기 문양 오버레이만."""
     img = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     j = skeleton(p)
+    yw = math.radians(p.get("yaw", 0.0))
+    cs, sn = math.cos(yw), math.sin(yw)      # cs=1 옆모습 · cs=0 정면
 
     robe = cfg["robe"]
     robe_b = shade(robe, 0.62)          # 뒤쪽 부위 = 어둡게
@@ -185,7 +294,7 @@ def draw_char(cfg, p, magi_only=False):
 
     if magi_only:
         # 마기 문양 오버레이: 왼팔(뒤쪽 팔) → 목 → 얼굴
-        a, b, c = j["shoulder"], j["elbow_b"], j["hand_b"]
+        a, b, c = j["sh_b"], j["elbow_b"], j["hand_b"]
         d.line([a, b], fill=MAGI_PURPLE, width=2)
         d.line([b, c], fill=MAGI_PURPLE, width=2)
         for t in (0.3, 0.6, 0.9):
@@ -197,90 +306,180 @@ def draw_char(cfg, p, magi_only=False):
         d.ellipse([h[0] + 1, h[1] - 2, h[0] + 3, h[1]], fill=C("#FF4A4A"))
         return img
 
+    sleeve = cfg.get("sleeve", shade(robe, 1.18))
+    sleeve_b = cfg.get("sleeve_b", shade(robe, 0.5))
+    lean = j["lean"]
+    h = j["head"]
+    r = HEAD_R
+    boot = cfg.get("boot")
+
     # 1) 뒤쪽 팔 · 뒤쪽 다리
-    limb(d, j["shoulder"], j["elbow_b"], j["hand_b"], 4, shade(robe, 0.5))
-    limb(d, j["pelvis"], j["knee_b"], j["foot_b"], 5, robe_b)
+    arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve_b, cfg, back=True)
+    limb(d, j["pel_b"], j["knee_b"], j["foot_b"], 5, cfg.get("pants_b", robe_b))
     d.ellipse([j["foot_b"][0] - 3, j["foot_b"][1] - 2,
-               j["foot_b"][0] + 3, j["foot_b"][1] + 2], fill=shade(C("#2A2018"), 0.8))
+               j["foot_b"][0] + 3, j["foot_b"][1] + 2],
+              fill=shade(boot, 0.85) if boot else shade(C("#2A2018"), 0.8))
 
     # 2) 앞쪽 다리
-    limb(d, j["pelvis"], j["knee_f"], j["foot_f"], 5, cfg.get("pants", shade(robe, 0.85)))
+    limb(d, j["pel_f"], j["knee_f"], j["foot_f"], 5, cfg.get("pants", shade(robe, 0.85)))
     d.ellipse([j["foot_f"][0] - 3, j["foot_f"][1] - 2,
                j["foot_f"][0] + 3, j["foot_f"][1] + 2],
-              fill=cfg.get("boot", C("#6A5238")), outline=OUTLINE)
+              fill=boot or C("#6A5238"), outline=OUTLINE)
 
     # 3) 도포/치마 — 다리 위를 덮는다
     hem = cfg.get("hem", 8)
     if hem > 0:
-        lean = j["lean"]
-        hipL = pt(j["pelvis"], lean - 90, 4)
-        hipR = pt(j["pelvis"], lean + 90, 4)
+        wd = 4 + 2.4 * sn
+        hipL = pt(j["pelvis"], lean - 90, wd)
+        hipR = pt(j["pelvis"], lean + 90, wd)
         w = cfg.get("hemw", 3)
         drift = -math.sin(math.radians(lean)) * 2.5   # 달릴 때 옷자락이 뒤로 날린다
         botL = (hipL[0] - w + drift, j["pelvis"][1] + hem)
         botR = (hipR[0] + w * 0.6 + drift, j["pelvis"][1] + hem)
         sk = cfg.get("robe_skirt", robe)   # 치마 색이 따로면 사용 (장금)
         poly(d, [hipL, hipR, botR, botL], sk)
+        if cfg.get("pleats"):              # 주름
+            n = 4
+            for k in range(1, n):
+                t = k / float(n)
+                top = lerp2(hipL, hipR, t)
+                bot = lerp2(botL, botR, t)
+                d.line([(top[0], top[1] + 2), bot], fill=shade(sk, 0.80 if k % 2 else 1.14), width=1)
         d.line([botL, botR], fill=shade(sk, 0.65), width=1)
-        d.line([(hipR[0], hipR[1]), botR], fill=shade(sk, 1.2), width=1)
+        edge = cfg.get("edge")
+        if edge:                            # 옆으로 늘어진 붉은 천
+            d.line([(hipR[0], hipR[1] + 1), (botR[0], botR[1] - 1)], fill=edge, width=2)
+        else:
+            d.line([(hipR[0], hipR[1]), botR], fill=shade(sk, 1.2), width=1)
+        ht = cfg.get("hem_trim")
+        if ht:                              # 밑단 안감(붉은 속바지/무늬)
+            d.line([(botL[0] + 1, botL[1] - 1), (botR[0] - 1, botR[1] - 1)], fill=ht, width=2)
+        hm = cfg.get("hem_motif")
+        if hm:                              # 밑단 은은한 문양
+            for t in (0.2, 0.5, 0.8):
+                q = lerp2(botL, botR, t)
+                d.point([(q[0], q[1] - 3)], fill=hm)
+                d.point([(q[0] + 1, q[1] - 2)], fill=hm)
 
     # 4) 몸통
-    seg(d, j["pelvis"], j["neck"], 8, robe)
+    tw = 8 + int(round(3 * sn))
+    seg(d, j["pelvis"], j["neck"], tw, robe)
     d.line([j["pelvis"], j["neck"]], fill=shade(robe, 1.22), width=2)  # 하이라이트
-    if cfg.get("sash"):  # 허리띠
-        lean = j["lean"]
+    if cfg.get("sash2"):  # 화려한 허리띠 (바탕 · 금테 · 꽃무늬)
+        base, gold, flower = cfg["sash2"]
+        hw = 5 + 1.5 * sn
+        s0 = pt(j["pelvis"], lean - 90, hw)
+        s1 = pt(j["pelvis"], lean + 90, hw)
+        for dy, col, wd_ in ((-2, gold, 1), (0, base, 3), (2, gold, 1)):
+            d.line([(s0[0], s0[1] + dy), (s1[0], s1[1] + dy)], fill=col, width=wd_)
+        for t in (0.22, 0.5, 0.78):
+            q = lerp2(s0, s1, t)
+            d.point([q], fill=flower)
+        if cfg.get("buckle"):
+            q = lerp2(s0, s1, 0.5 + 0.28 * cs)
+            d.ellipse([q[0] - 1, q[1] - 1.5, q[0] + 1, q[1] + 1.5], fill=cfg["buckle"], outline=OUTLINE)
+    elif cfg.get("sash"):  # 허리띠
         s0 = pt(j["pelvis"], lean - 90, 5)
         s1 = pt(j["pelvis"], lean + 90, 5)
         d.line([s0, s1], fill=cfg["sash"], width=3)
     if cfg.get("vest"):  # 조끼/장옷
         mid = ((j["pelvis"][0] + j["neck"][0]) / 2, (j["pelvis"][1] + j["neck"][1]) / 2)
         seg(d, mid, j["neck"], 8, cfg["vest"])
+    if cfg.get("collar"):  # 흰 깃 + 선(V자)
+        wc, tc = cfg["collar"]
+        n = j["neck"]
+        lx0, lx1 = -1 * cs - 3 * sn, 2 * cs
+        rx0, rx1 = 1 * cs + 3 * sn, 4 * cs
+        d.line([(n[0] + rx0, n[1] - 1), (n[0] + rx1, n[1] + 6)], fill=tc, width=1)
+        d.line([(n[0] + lx0, n[1] - 1), (n[0] + lx1, n[1] + 6)], fill=wc, width=2)
 
     # 5) 머리
-    h = j["head"]
-    r = HEAD_R
-    d.ellipse([h[0] - r, h[1] - r, h[0] + r, h[1] + r], fill=skin, outline=OUTLINE)
+    hx = h[0]
+    d.ellipse([hx - r, h[1] - r, hx + r, h[1] + r], fill=skin, outline=OUTLINE)
     # 머리카락 (뒤통수 + 앞머리)
-    d.ellipse([h[0] - r - 1, h[1] - r - 1, h[0] + r - 2, h[1] + 1], fill=hair)
-    d.line([(h[0] - 1, h[1] - r + 1), (h[0] + r - 1, h[1] - r + 3)], fill=hair, width=2)
+    d.ellipse([hx - r - 1, h[1] - r - 1, hx + r - 2 + 3 * (1 - cs), h[1] + cfg.get("hairb", 1)], fill=hair)
+    d.line([(hx - 1 - (1 - cs) * (r - 2), h[1] - r + 1), (hx + r - 1, h[1] - r + 3)], fill=hair, width=2)
+    tk = (hx - 1 * cs, h[1] - r - 2)
     if cfg.get("topknot"):  # 상투
-        tk = (h[0] - 1, h[1] - r - 2)
         d.ellipse([tk[0] - 2, tk[1] - 2, tk[0] + 2, tk[1] + 2], fill=hair, outline=OUTLINE)
+    if cfg.get("ribbon"):   # 상투 끈 — 뒤로 휘날린다
+        q0 = (tk[0] - 1, tk[1])
+        q1 = pt(q0, lean - 62, 5, up=True)
+        q2 = pt(q0, lean - 88, 10, up=True)
+        q3 = pt(q0, lean - 112, 13, up=True)
+        pts = [q0] + [(q0[0] + (q[0] - q0[0]) * cs, q[1]) for q in (q1, q2, q3)]
+        d.line(pts, fill=cfg["ribbon"], width=2)
+        d.point([pts[-1]], fill=shade(cfg["ribbon"], 1.6))
     if cfg.get("ponytail"):
-        d.line([(h[0] - 3, h[1] - 3), (h[0] - 7, h[1] + 4)], fill=hair, width=3)
+        d.line([(hx - 3 * cs, h[1] - 3), (hx - 7 * cs, h[1] + 4)], fill=hair, width=3)
     # 눈
     ec = cfg.get("eye", C("#241C20"))
-    d.point([(h[0] + 2, h[1] - 0.5)], fill=ec)
-    d.point([(h[0] + 3, h[1] - 0.5)], fill=ec)
+    e1x, e2x = hx + 2 * cs - 2 * sn, hx + 3 * cs + 2 * sn
+    d.point([(e1x, h[1] - 0.5)], fill=ec)
+    d.point([(e2x, h[1] - 0.5)], fill=ec)
+    if cfg.get("eye_hi"):   # 눈 아래 반사광(밝은 눈동자 강조)
+        d.point([(e2x, h[1] + 0.5)], fill=shade(ec, 1.35))
     if cfg.get("eyeglow"):
-        d.ellipse([h[0] + 1, h[1] - 2, h[0] + 4, h[1] + 1], fill=ec)
+        d.ellipse([min(e1x, e2x) - 1, h[1] - 2, max(e1x, e2x) + 1, h[1] + 1], fill=ec)
     if cfg.get("mask"):  # 얼굴 아래 절반 복면
-        d.rectangle([h[0] - r, h[1] + 0.5, h[0] + r, h[1] + r], fill=cfg["mask"])
+        d.rectangle([hx - r, h[1] + 0.5, hx + r, h[1] + r], fill=cfg["mask"])
     if cfg.get("mark"):  # 이마 인장 (장금)
-        d.point([(h[0] + 1, h[1] - 3)], fill=cfg["mark"])
+        d.point([(hx + 1 * cs, h[1] - 3)], fill=cfg["mark"])
 
     # 6) 갓 / 두건
     hat = cfg.get("hat")
     if hat == "gat":  # 마교 — 저승사자 갓
-        c = hat_c = cfg.get("hatc", C("#141018"))
-        d.ellipse([h[0] - 11, h[1] - 8, h[0] + 11, h[1] - 3], fill=hat_c, outline=OUTLINE)
-        d.ellipse([h[0] - 5, h[1] - 13, h[0] + 5, h[1] - 5], fill=hat_c, outline=OUTLINE)
-        d.line([(h[0] - 11, h[1] - 6), (h[0] + 11, h[1] - 6)], fill=shade(hat_c, 1.5), width=1)
+        hat_c = cfg.get("hatc", C("#141018"))
+        d.ellipse([hx - 11, h[1] - 8, hx + 11, h[1] - 3], fill=hat_c, outline=OUTLINE)
+        d.ellipse([hx - 5, h[1] - 13, hx + 5, h[1] - 5], fill=hat_c, outline=OUTLINE)
+        d.line([(hx - 11, h[1] - 6), (hx + 11, h[1] - 6)], fill=shade(hat_c, 1.5), width=1)
     elif hat == "beonggeoji":  # 길동 — 벙거지
         c = cfg.get("hatc", C("#8A6A42"))
-        d.ellipse([h[0] - 8, h[1] - 7, h[0] + 8, h[1] - 3], fill=c, outline=OUTLINE)
-        d.ellipse([h[0] - 5, h[1] - 11, h[0] + 5, h[1] - 4], fill=c, outline=OUTLINE)
+        d.ellipse([hx - 8, h[1] - 7, hx + 8, h[1] - 3], fill=c, outline=OUTLINE)
+        d.ellipse([hx - 5, h[1] - 11, hx + 5, h[1] - 4], fill=c, outline=OUTLINE)
+    elif hat == "jeonlip":  # 우치 — 검은 전립 + 꿩깃 + 붉은 갓끈
+        blk = C("#17151B")
+        draw_plume(d, h, lean, cs)
+        # 갓끈 · 구슬 (턱 아래로)
+        st0, st1 = (hx - 5 * cs - 3 * sn, h[1] - 4), (hx - 3.5 * cs - 2 * sn, h[1] + r - 1)
+        for t in (0.0, 0.34, 0.68, 1.0):                      # 구슬 갓끈(점선)
+            d.point([lerp2(st0, st1, t)], fill=C("#C0363E") if t < 0.9 else C("#E04A50"))
+        # 챙
+        d.ellipse([hx - 11, h[1] - 8, hx + 11, h[1] - 3], fill=blk, outline=OUTLINE)
+        d.line([(hx - 9, h[1] - 6), (hx + 9, h[1] - 6)], fill=C("#3A3640"), width=1)
+        # 몸통
+        d.ellipse([hx - 6, h[1] - 12, hx + 6, h[1] - 5], fill=blk, outline=OUTLINE)
+        # 붉은/먹 줄무늬 띠
+        for k, x0 in enumerate(range(-5, 6, 2)):
+            col = C("#B03A3A") if k % 2 == 0 else C("#241E2A")
+            d.rectangle([hx + x0, h[1] - 7, hx + x0 + 1, h[1] - 6], fill=col)
+        # 흰 장식
+        bx = hx + 4 * cs
+        d.rectangle([bx - 1, h[1] - 10, bx, h[1] - 9], fill=C("#F2EEE6"))
+        # 자줏빛 술
+        tx = hx - 9 * cs - 1 * sn
+        d.line([(tx, h[1] - 4), (tx - 1, h[1] + 1)], fill=C("#8A2C7A"), width=2)
+        d.point([(tx - 1, h[1] + 2)], fill=C("#C040A8"))
 
     # 7) 소품 — 목에 건 부적 (우치)
     if cfg.get("charm"):
         n = j["neck"]
         d.rectangle([n[0] - 1, n[1] + 2, n[0] + 1, n[1] + 6], fill=C("#E8DCA8"), outline=C("#A03030"))
 
+    # 7.5) 매 (길동)
+    if cfg.get("falcon"):
+        opened = anim in cfg.get("falcon_open", ())
+        draw_falcon(d, (hx - 11 * cs - 1.5 * sn, h[1] + 5.5 - (2 if opened else 0)), opened)
+
     # 8) 앞쪽 팔 + 무기 (소매는 몸통보다 한 톤 밝게 — 실루엣 분리)
-    limb(d, j["shoulder"], j["elbow_f"], j["hand_f"], 4, cfg.get("sleeve", shade(robe, 1.18)))
+    arm(d, j["sh_f"], j["elbow_f"], j["hand_f"], 4, sleeve, cfg)
     d.ellipse([j["hand_f"][0] - 2, j["hand_f"][1] - 2,
                j["hand_f"][0] + 2, j["hand_f"][1] + 2], fill=skin)
-    WEAPONS[cfg.get("weapon", "none")](d, j["hand_f"], j["armang_f"], cfg)
+    wp = cfg.get("weapon", "none")
+    if wp == "sword" and cfg.get("sheathed") and anim not in cfg.get("drawn_in", ()):
+        draw_hwando(d, j["hand_f"], j["armang_f"], cfg)
+    else:
+        WEAPONS[wp](d, j["hand_f"], j["armang_f"], cfg)
     return img
 
 
@@ -410,22 +609,46 @@ ANIMS = {
     ]),
 }
 
+def _turn_keys():
+    """좌우 몸 돌리기 — 옆모습 → 정면 5단계(게임에서는 갔다가 반대쪽으로 되돌아 9프레임으로 재생)"""
+    ys = (16, 36, 56, 76, 90)
+    keys = []
+    for i, y in enumerate(ys):
+        keys.append((i / 5.0, P(lean=3.0 * (1 - y / 90.0), hipB=-4 + 3 * y / 90.0, kneeB=6, hipF=4 - 3 * y / 90.0, kneeF=3,
+                                shoB=6, elbB=16, shoF=-6, elbF=22, dy=0.4 * math.sin(math.radians(y)), yaw=y)))
+    keys.append((1.0, keys[-1][1]))
+    return keys
+
+
+ANIMS["turn"] = (5, _turn_keys())
+
 ANIM_ORDER = ["idle", "walk", "run", "jump", "fall", "atk1", "atk2", "atk3",
-              "dash", "guard", "hurt", "death", "wire", "cast"]
+              "dash", "guard", "hurt", "death", "wire", "cast", "turn"]
 
 
 # ---------------------------------------------------------------- 캐릭터 설정
 CHARS = {
-    # ── 우치: 흑청 도포, 상투, 목에 장금의 부적. 왼소매가 찢겨 마기 문양이 보인다
-    "uchi": dict(robe=C("#26324E"), sleeve=C("#37456A"), pants=C("#1B2338"),
-                 skin=C("#E8C9A0"), hair=C("#16121A"), sash=C("#8A3242"),
-                 weapon="sword", topknot=True, charm=True,
-                 hem=9, hemw=4, blade=C("#CDD6E0")),
-    # ── 길동: 서민적 실루엣. 벙거지 + 활. 가장 밝고 친근한 색
-    "gildong": dict(robe=C("#C9B896"), sleeve=C("#DCCDAE"), pants=C("#6B5A42"),
-                    skin=C("#E0BE92"), hair=C("#241A16"), sash=C("#8A5A2E"),
-                    weapon="bow", hat="beonggeoji", hatc=C("#8A6A42"),
-                    vest=C("#6B4A2E"), hem=4, hemw=2),
+    # ── 우치: 검은 전립(꿩깃) · 남색 쾌자 · 붉은 소매+검은 완갑 · 금꽃 허리띠 · 환도
+    "uchi": dict(robe=C("#232B45"), sleeve=C("#B23A3E"), sleeve_b=C("#7A2830"),
+                 pants=C("#9A2E36"), pants_b=C("#6A1E26"), boot=C("#17151B"),
+                 skin=C("#EAD2B4"), hair=C("#2A2020"), eye=C("#1A1418"), hairb=-2, eye_hi=True,
+                 sash2=(C("#2A2430"), C("#C9A55A"), C("#E0763A")),
+                 collar=(C("#F2EEE6"), C("#B03A3A")),
+                 bracer=(C("#17151B"), C("#B03A3E")), emblem=C("#17151B"),
+                 weapon="sword", hat="jeonlip", charm=True, sheathed=True,
+                 drawn_in=("atk1", "atk2", "atk3", "guard"),
+                 hem=12, hemw=4, pleats=True, hem_trim=C("#9A2E36"), edge=C("#A83038"),
+                 blade=C("#CDD6E0")),
+    # ── 길동: 푸른 도포 · 흰 깃 · 검은 팔뚝 · 상투+휘날리는 끈 · 푸른 눈 · 활 · 어깨의 매
+    "gildong": dict(robe=C("#2C58B0"), sleeve=C("#3A68C4"), sleeve_b=C("#1E3E80"),
+                    forearm=C("#1B1E2E"), pants=C("#22232F"), pants_b=C("#15161E"),
+                    boot=C("#15161E"), skin=C("#EBD3B6"), hair=C("#14141C"),
+                    eye=C("#5CB0F0"), eye_hi=True, hairb=0, topknot=True, ribbon=C("#33407A"),
+                    sash2=(C("#1E2A4A"), C("#B89A52"), C("#5A78B8")), buckle=C("#C9A55A"),
+                    collar=(C("#F2EEE6"), C("#F2EEE6")),
+                    weapon="bow", bowc=C("#24201E"), bowtip=C("#B02A2A"),
+                    falcon=True, falcon_open=("jump", "fall", "dash", "atk1", "atk2", "atk3", "wire"),
+                    hem=13, hemw=5, pleats=True, hem_motif=C("#4A74C4")),
     # ── 장금: 흰 저고리 + 남색 치마. 이마 인장. 부적술사
     "janggeum": dict(robe=C("#F2EDE4"), sleeve=C("#FFFFFF"), pants=C("#2C3E6B"),
                      skin=C("#F0D2AE"), hair=C("#1A1418"), weapon="talisman",
@@ -492,7 +715,7 @@ def main():
     manifest = {"cell": CELL, "cols": COLS, "anims": {}, "chars": {}}
 
     for name, cfg in CHARS.items():
-        sheet, meta = build_sheet(lambda a, p, c=cfg: draw_char(c, p))
+        sheet, meta = build_sheet(lambda a, p, c=cfg: draw_char(c, p, anim=a))
         sheet.save(os.path.join(OUT, name + ".png"))
         manifest["chars"][name] = {"sheet": name + ".png"}
         manifest["anims"] = meta

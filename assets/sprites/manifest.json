@@ -57,6 +57,10 @@
     "cast": {
       "row": 13,
       "frames": 4
+    },
+    "turn": {
+      "row": 14,
+      "frames": 5
     }
   },
   "chars": {
