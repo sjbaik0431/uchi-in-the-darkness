@@ -303,12 +303,89 @@ def arm(d, a, b, c, w, col, cfg, back=False):
         d.ellipse([q[0] - 1.4, q[1] - 1.4, q[0] + 1.4, q[1] + 1.4], fill=shade(emb, k))
 
 
+
+# ---------------------------------------------------------------- 활 쏘기 자세 (사진 참고)
+# 앞팔을 쭉 뻗어 활을 쥐고, 뒤팔로 시위를 뺨까지 당겨 화살이 수평이 되는 옆모습.
+BOW_ANIMS = ("atk1", "atk2", "atk3", "cast")
+
+
+def bow_override(anim, f):
+    """프레임 진행도 f(0..1) -> (몸 포즈, 당김 정도 0..1, 발사 여부, 조준각(라디안, 위쪽이 음수))"""
+    rel = f >= 0.72
+    draw = 0.1 if rel else 0.2 + 0.8 * min(1.0, f / 0.7)
+    aim = -0.62 if anim == "atk3" else 0.0          # 3타(화살비)는 하늘을 향해
+    pose = dict(lean=-3 - 2 * draw, hipB=-17 - 3 * draw, kneeB=5, hipF=17 + 3 * draw, kneeF=3,
+                head=2, dx=-0.6 * draw, dy=0.0)
+    if rel:
+        pose.update(lean=-7, dx=-1.4)
+    return pose, draw, rel, aim
+
+
+def bow_arms(j, draw, rel, aim):
+    """관절 좌표를 활 당기기 자세로 덮어쓴다 — 팔 길이보다 자세 모양을 우선한다."""
+    sh, hd = j["shoulder"], j["head"]
+    a = aim + (1 - draw) * 0.30
+    dr = (math.cos(a), math.sin(a))
+    reach = 8.0 + 8.5 * draw
+    hf = (sh[0] + dr[0] * reach, sh[1] + dr[1] * reach - 0.4)
+    ef = ((sh[0] + hf[0]) / 2, (sh[1] + hf[1]) / 2 + 0.8)
+    cheek = (hd[0] + 1.6 - (3.4 if rel else 0), hd[1] + 5.0 + (1.0 if rel else 0) + 1.4 * math.sin(aim))
+    rest = (hf[0] - 1.5, hf[1] + 0.5)
+    hb = (lerp(rest[0], cheek[0], draw), lerp(rest[1], cheek[1], draw))
+    eb = (lerp(sh[0] + 2.0, sh[0] - 5.2, draw), lerp(sh[1] + 4.2, sh[1] + 3.6 + 2.2 * math.sin(aim), draw))
+    if rel:
+        eb = (sh[0] - 6.8, sh[1] + 1.2)
+    j["hand_f"], j["elbow_f"] = hf, ef
+    j["hand_b"], j["elbow_b"] = hb, eb
+    j["armang_f"] = 90 + math.degrees(a)
+    j["bow"] = (hf, hb, dr, draw, rel)
+
+
+def draw_bow_drawn(d, bow, cfg, shaft=C("#EADCB0")):
+    """수직으로 쥔 활: 줌통은 앞으로, 활고자는 사수 쪽으로 휜다. 시위는 뒤 손에 걸린다."""
+    hf, hb, dr, draw, rel = bow
+    perp = (-dr[1], dr[0])
+    L = 11.5
+    bc = cfg.get("bowc", C("#5A3A22"))
+    pts = []
+    for i in range(-8, 9):
+        t = i / 8.0
+        k = 5.2 + 1.6 * draw
+        pts.append((hf[0] + dr[0] * (2.0 - k * t * t) + perp[0] * L * t,
+                    hf[1] + dr[1] * (2.0 - k * t * t) + perp[1] * L * t))
+    t1, t2 = pts[0], pts[-1]
+    string = C("#E4DCC8")
+    if rel:
+        d.line([t1, t2], fill=string, width=1)
+    else:
+        d.line([t1, hb, t2], fill=string, width=1)
+        tipx = (hf[0] + dr[0] * 9.0, hf[1] + dr[1] * 9.0)
+        d.line([hb, tipx], fill=shaft, width=1)
+        d.point([tipx], fill=C("#FFFFFF"))
+        d.point([hb], fill=C("#8A6A42"))
+    d.line(pts, fill=OUTLINE, width=4)
+    d.line(pts, fill=bc, width=2)
+    hl = shade(bc, 2.6)                      # 활 등의 윤기 — 검은 팔뚝과 겹쳐도 구분되게
+    d.line(pts[2:8], fill=hl, width=1)
+    d.line(pts[10:15], fill=hl, width=1)
+    tip = cfg.get("bowtip")
+    if tip:
+        d.point([t1, t2], fill=tip)
+    g = (hf[0] + dr[0] * 2.0, hf[1] + dr[1] * 2.0)
+    d.ellipse([g[0] - 1.6, g[1] - 1.6, g[0] + 1.6, g[1] + 1.6], fill=C("#C9A55A"), outline=OUTLINE)
+
+
 # ---------------------------------------------------------------- 캐릭터 렌더
 def draw_char(cfg, p, magi_only=False, anim=None):
     """포즈 p로 캐릭터 1프레임 렌더. magi_only=True면 마기 문양 오버레이만."""
     img = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    bowmode = (cfg.get("weapon") == "bow" and anim in BOW_ANIMS and not magi_only)
+    if bowmode:
+        p, _dw, _rel, _aim = bow_override(anim, p.get("_f", 0.0))
     j = skeleton(p)
+    if bowmode:
+        bow_arms(j, _dw, _rel, _aim)
     yw = math.radians(p.get("yaw", 0.0))
     cs, sn = math.cos(yw), math.sin(yw)      # cs=1 옆모습 · cs=0 정면
 
@@ -350,7 +427,8 @@ def draw_char(cfg, p, magi_only=False, anim=None):
             d.point([(qb[0] + dx, qb[1] + dy)], fill=C("#F0E8D0"))
 
     # 1) 뒤쪽 팔 · 뒤쪽 다리
-    arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve_b, cfg, back=True)
+    if not bowmode:
+        arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve_b, cfg, back=True)
     limb(d, j["pel_b"], j["knee_b"], j["foot_b"], 5, cfg.get("pants_b", robe_b))
     d.ellipse([j["foot_b"][0] - 3, j["foot_b"][1] - 2,
                j["foot_b"][0] + 3, j["foot_b"][1] + 2],
@@ -591,6 +669,10 @@ def draw_char(cfg, p, magi_only=False, anim=None):
         opened = anim in cfg.get("falcon_open", ())
         draw_falcon(d, (hx - 11 * cs - 1.5 * sn, h[1] + 5.5 - (2 if opened else 0)), opened)
 
+    if bowmode:   # 시위를 당기는 팔 — 얼굴 앞쪽(손이 뺨에 닿는다)
+        arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve, cfg)
+        d.ellipse([j["hand_b"][0] - 1.6, j["hand_b"][1] - 1.6, j["hand_b"][0] + 1.6, j["hand_b"][1] + 1.6], fill=skin)
+
     # 8) 앞쪽 팔 + 무기 (소매는 몸통보다 한 톤 밝게 — 실루엣 분리)
     arm(d, j["sh_f"], j["elbow_f"], j["hand_f"], 4, sleeve, cfg)
     d.ellipse([j["hand_f"][0] - 2, j["hand_f"][1] - 2,
@@ -603,6 +685,8 @@ def draw_char(cfg, p, magi_only=False, anim=None):
     wp = cfg.get("weapon", "none")
     if wp == "sword" and cfg.get("sheathed") and anim not in cfg.get("drawn_in", ()):
         draw_hwando(d, j["hand_f"], j["armang_f"], cfg)
+    elif bowmode:
+        draw_bow_drawn(d, j["bow"], cfg)
     else:
         WEAPONS[wp](d, j["hand_f"], j["armang_f"], cfg)
     return img
@@ -898,6 +982,7 @@ def build_sheet(render_fn):
         n, keys = ANIMS[name]
         frames = bake(keys, n)
         for i, pose in enumerate(frames):
+            pose["_f"] = i / float(n)
             sheet.paste(render_fn(name, pose), (i * CELL, r * CELL))
         meta[name] = {"row": r, "frames": n}
     return sheet, meta
