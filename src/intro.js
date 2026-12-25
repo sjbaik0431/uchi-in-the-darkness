@@ -428,41 +428,14 @@ U.IntroScene.prototype.sceneTitle = function (ctx, L) {
   this.slashLine(ctx, W + 10, 50, -10, 210, (L - .85) / .4, 5);
   this.slashLine(ctx, -10, 190, W + 10, 70, (L - 1.45) / .4, 4);
 
-  // 우 · 치 — 내리꽂힌다
-  var hit = Math.max(0, .35 - Math.abs(L - .5)) , hit2 = Math.max(0, .35 - Math.abs(L - .9));
-  var k1 = U.clamp((L - .45) / .22, 0, 1), k2 = U.clamp((L - .85) / .22, 0, 1);
-  var ease = function (k) { return 1 + 3.2 * Math.pow(1 - k, 2); };
-  var breath = 1 + .012 * Math.sin(g * 2.4);
-  var ca1 = hit * 14, ca2 = hit2 * 14;
-  var glintX = -120 + ((L - 2.1) / .9) * (W + 240);
-  var gOn = L > 2.1 && L < 3.0;
-  this.big(ctx, '우', cx - 46, 128 - (1 - k1) * 70, 80, { a: k1 * 3, sc: ease(k1) * breath, ca: ca1 + 1.5, blur: 16 + 10 * pulse, glint: gOn ? glintX - (cx - 46) : undefined });
-  this.big(ctx, '치', cx + 46, 128 - (1 - k2) * 70, 80, { a: k2 * 3, sc: ease(k2) * breath, ca: ca2 + 1.5, blur: 16 + 10 * pulse, glint: gOn ? glintX - (cx + 46) : undefined });
+  // 입체 타이틀 — UCHI 가 내리꽂히고 IN THE DARKNESS 가 날아든다 (src/logo.js)
+  var glintX = 0, gOn = false;
+  U.logoTitle(ctx, cx, 124, L, g);
   // 충격 직후 지면 균열 빛
-  if (L > .5 && L < .9) { ctx.fillStyle = 'rgba(255,200,120,' + (.9 - L) * 1.2 + ')'; ctx.fillRect(cx - 100, 129, 200, 2); }
-
-  // 인 더 다크니스 — 한 글자씩 양옆에서 날아든다
-  var chars = ['인', ' ', '더', ' ', '다', '크', '니', '스'], sx = cx - 7 * 13;
-  var n = 0;
-  for (i = 0; i < chars.length; i++) {
-    if (chars[i] === ' ') { n += .6; continue; }
-    var ck = U.clamp((L - 1.5 - i * .07) / .25, 0, 1);
-    var from = (i % 2 ? 1 : -1) * 260 * Math.pow(1 - ck, 2);
-    var lx = sx + i * 26;
-    this.big(ctx, chars[i], lx + from, 170, 32, { a: ck * 3, ca: (1 - ck) * 8, blur: 9,
-      cols: ['#ffffff', '#ffd9a0', '#ff6a50', '#9c1838'],
-      glint: (L > 2.2 && L < 3.1) ? glintX - lx : undefined });
-  }
-  // 영문 · 연도
-  var ek = U.clamp((L - 2.3) / .6, 0, 1);
-  var en = 'UCHI  IN  THE  DARKNESS', sp2 = 10.5, ex0 = cx - (en.length - 1) * sp2 / 2;
-  for (i = 0; i < en.length; i++) {
-    var ci = U.clamp(ek * 1.6 - i / en.length * .6, 0, 1);
-    this.txt(ctx, en.charAt(i), ex0 + i * sp2, 190 + (1 - ci) * 8, 11, '#e0b8f0', ci);
-  }
+  if (L > .5 && L < 1.4) { ctx.fillStyle = 'rgba(255,200,120,' + Math.max(0, (1.4 - L) * .9) + ')'; ctx.fillRect(cx - 120, 140, 240, 2); }
   // 칼날 한 줄이 글자 아래를 훑고 지나간다
   var lk = U.clamp((L - 2.2) / .5, 0, 1);
-  if (lk > 0) { ctx.fillStyle = 'rgba(255,230,200,' + (.9 - lk * .5) + ')'; ctx.fillRect(cx - 130 * lk, 177, 260 * lk, 1.5); }
+  if (lk > 0) { ctx.fillStyle = 'rgba(255,230,200,' + (.9 - lk * .5) + ')'; ctx.fillRect(cx - 150 * lk, 196, 300 * lk, 1.5); }
   this.txt(ctx, '— 1705년 6월 21일, 사시(巳時) —', cx, 208, 9, '#a090b0', L - 3.0);
   if (L > 3.6 && Math.floor(g * 2) % 2 === 0) this.txt(ctx, '[ Enter ]', cx, 232, 9, '#c8b8d8', 1);
   // 간헐 번개 섬광 + 도입 섬광
@@ -477,7 +450,7 @@ U.IntroScene.prototype.draw = function (ctx) {
       ctx.fillStyle = 'rgba(107,45,92,' + (.15 + (i % 4) * .08) + ')';
       ctx.fillRect((i * 53 + this.g * 14) % U.W, 30 + (i * 37 + this.g * 9) % 200, 2, 2);
     }
-    this.txt(ctx, '우치 인 더 다크니스', U.W / 2, 110, 20, '#e8dcc8', 1);
+    U.logoTitle(ctx, U.W / 2, 100, 9, this.g, { loop: true, k: .85 });
     this.txt(ctx, this.starting ? '불러오는 중…' : '아무 키나 눌러 시작  (소리가 납니다)', U.W / 2, 160, 10,
       '#9a8ea8', .55 + .45 * Math.sin(this.g * 4));
     this.txt(ctx, '재생 중 Enter: 건너뛰기', U.W / 2, 250, 8, '#4a4458', 1);

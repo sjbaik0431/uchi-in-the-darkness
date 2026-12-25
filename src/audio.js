@@ -13,30 +13,30 @@ U.audio = {
      layers: taiko(북) horn(나발) pad(깔개) bell(종) wind(바람) water(물소리) gallop(말발굽 리듬)
      값은 0~1 의 세기. 레이어를 쌓아 같은 음계로도 곡마다 색이 달라진다. */
   TRACKS: {
-    title:   { bpm: 62, scale: 'gyemyeon', root: 53, lead: 'flute', drone: .30, perc: 0,   dens: .30, pad: .5 },
+    title:   { bpm: 62, scale: 'pyeong', root: 57, lead: 'flute', drone: .30, perc: 0,   dens: .30, pad: 0.7, bell: 0.4 },
     field:   { bpm: 84, scale: 'pyeong',   root: 55, lead: 'pluck', drone: .18, perc: .25, dens: .55, wind: .4 },
-    ruin:    { bpm: 70, scale: 'gyemyeon', root: 50, lead: 'bow',   drone: .28, perc: .10, dens: .40, wind: .6, bell: .4 },
-    battle:  { bpm: 132, scale: 'gyemyeon', root: 57, lead: 'pluck', drone: .22, perc: .85, dens: .80, taiko: .6 },
-    boss1:   { bpm: 118, scale: 'gyemyeon', root: 49, lead: 'flute', drone: .34, perc: .70, dens: .70, taiko: .8, horn: .6 },
-    boss2:   { bpm: 126, scale: 'gyemyeon', root: 52, lead: 'bow',   drone: .30, perc: .75, dens: .75, taiko: .9, horn: .7 },
+    ruin:    { bpm: 78, scale: 'pyeong', root: 55, lead: 'flute',   drone: .28, perc: .10, dens: .40, wind: .6, bell: .4 },
+    battle:  { bpm: 138, scale: 'pyeong', root: 60, lead: 'pluck', drone: .22, perc: .85, dens: .80, taiko: .6 },
+    boss1:   { bpm: 118, scale: 'gyemyeon', root: 54, lead: 'flute', drone: .34, perc: .70, dens: .70, taiko: .8, horn: 0.8 },
+    boss2:   { bpm: 126, scale: 'gyemyeon', root: 55, lead: 'bow',   drone: .30, perc: .75, dens: .75, taiko: .9, horn: .7 },
     boss3:   { bpm: 108, scale: 'pyeong',   root: 55, lead: 'flute', drone: .26, perc: .60, dens: .65, taiko: 1, horn: .9, pad: .6 },
     memory:  { bpm: 56, scale: 'pyeong',   root: 60, lead: 'pluck', drone: .14, perc: 0,   dens: .35, pad: .4 },
     forge:   { bpm: 96, scale: 'pyeong',   root: 58, lead: 'pluck', drone: .12, perc: .45, dens: .60 },
     ending:  { bpm: 58, scale: 'pyeong',   root: 57, lead: 'flute', drone: .20, perc: 0,   dens: .32, pad: .6, bell: .5 },
-    intro:   { bpm: 66, scale: 'gyemyeon', root: 45, lead: 'bow',   drone: .55, perc: .55, dens: .45, taiko: .8, horn: .5 },
+    intro:   { bpm: 66, scale: 'gyemyeon', root: 50, lead: 'flute',   drone: .55, perc: .55, dens: .45, taiko: .8, horn: .5 },
     // ── 구역별 곡 ──
     forest:  { bpm: 76, scale: 'pyeong',   root: 52, lead: 'flute', drone: .16, perc: .12, dens: .50, wind: .7, pad: .3 },
     waterfall:{ bpm: 88, scale: 'pyeong',  root: 57, lead: 'pluck', drone: .14, perc: .30, dens: .62, water: .9, pad: .4 },
     summit:  { bpm: 92, scale: 'pyeong',   root: 50, lead: 'flute', drone: .30, perc: .40, dens: .55, taiko: .55, horn: .65, pad: .5, wind: .5 },
     plain:   { bpm: 96, scale: 'pyeong',   root: 55, lead: 'pluck', drone: .16, perc: .50, dens: .60, wind: .4, gallop: .5 },
-    river:   { bpm: 64, scale: 'gyemyeon', root: 50, lead: 'flute', drone: .30, perc: .20, dens: .45, water: 1, taiko: .35, pad: .5, bell: .3 },
-    baekdu:  { bpm: 60, scale: 'gyemyeon', root: 47, lead: 'flute', drone: .40, perc: .08, dens: .38, bell: 1, pad: .8, horn: .45, wind: 1 },
+    river:   { bpm: 72, scale: 'pyeong', root: 57, lead: 'flute', drone: .30, perc: .20, dens: .45, water: 1, taiko: .35, pad: .5, bell: .3 },
+    baekdu:  { bpm: 68, scale: 'pyeong', root: 57, lead: 'flute', drone: .40, perc: .08, dens: .38, bell: 1, pad: .8, horn: .45, wind: 1 },
     steppe:  { bpm: 104, scale: 'pyeong',  root: 53, lead: 'bow',   drone: .26, perc: .65, dens: .65, taiko: .5, horn: .8, gallop: 1, wind: .6 },
-    cult:    { bpm: 100, scale: 'gyemyeon', root: 48, lead: 'bow',  drone: .36, perc: .70, dens: .60, taiko: .85, horn: .75, bell: .3 },
-    blackmtn:{ bpm: 84, scale: 'gyemyeon', root: 46, lead: 'bow',   drone: .42, perc: .45, dens: .50, taiko: .6, horn: .5, wind: .8 },
-    bloodfall:{ bpm: 92, scale: 'gyemyeon', root: 44, lead: 'bow',  drone: .45, perc: .55, dens: .55, taiko: .8, water: .6, horn: .4 },
+    cult:    { bpm: 100, scale: 'gyemyeon', root: 52, lead: 'flute',  drone: .36, perc: .70, dens: .60, taiko: .85, horn: .75, bell: .3 },
+    blackmtn:{ bpm: 84, scale: 'pyeong', root: 53, lead: 'flute',   drone: .42, perc: .45, dens: .50, taiko: .6, horn: .5, wind: .8 },
+    bloodfall:{ bpm: 92, scale: 'gyemyeon', root: 50, lead: 'pluck',  drone: .45, perc: .55, dens: .55, taiko: .8, water: .6, horn: .4 },
     feast:   { bpm: 108, scale: 'pyeong', root: 57, lead: 'pluck', drone: .12, perc: .7, dens: .75, taiko: .4, bell: .6, pad: .4, gallop: .3 },
-    altar:   { bpm: 78, scale: 'gyemyeon', root: 43, lead: 'bow',   drone: .55, perc: .60, dens: .52, taiko: 1, horn: 1, pad: .9, bell: .6 }
+    altar:   { bpm: 78, scale: 'gyemyeon', root: 50, lead: 'flute',   drone: .55, perc: .60, dens: .52, taiko: 1, horn: 1, pad: .9, bell: .6 }
   },
 
   init: function () {
@@ -105,9 +105,9 @@ U.audio = {
       var o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
       o.type = 'sawtooth';
       o.frequency.value = this.hz(midi - 12) * (1 + (k ? 0.006 : -0.006) + w * 0.01);
-      lp.type = 'lowpass'; lp.frequency.value = 260 + w * 180;
+      lp.type = 'lowpass'; lp.frequency.value = 340 + w * 180;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(gain * 0.5, t + 0.4);
+      g.gain.linearRampToValueAtTime(gain * 0.5 * (U.musicBright === false ? 1 : .55), t + 0.4);
       g.gain.linearRampToValueAtTime(0, t + dur);
       o.connect(lp); lp.connect(g); g.connect(this.bus || this.musicGain);
       o.start(t); o.stop(t + dur + .1);

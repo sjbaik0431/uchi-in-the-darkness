@@ -801,12 +801,9 @@ U.TitleScene.prototype.draw = function (ctx) {
   }
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#e8dcc8'; ctx.font = '26px "Malgun Gothic"';
-  ctx.fillText('우치 인 더 다크니스', U.W / 2, 76);
-  ctx.fillStyle = '#6a5a72'; ctx.font = '9px "Malgun Gothic"';
-  ctx.fillText('UCHI  IN  THE  DARKNESS', U.W / 2, 92);
-  ctx.fillStyle = '#4a4458';
-  ctx.fillText('— 1705년 6월 21일, 사시(巳時) —', U.W / 2, 108);
+  U.logoTitle(ctx, U.W / 2, 80, 9, this.t, { loop: true, k: .62 });     // 입체 로고 (src/logo.js)
+  ctx.fillStyle = '#4a4458'; ctx.font = '9px "Malgun Gothic"';
+  ctx.fillText('— 1705년 6월 21일, 사시(巳時) —', U.W / 2, 134);
 
   var items = [];
   if (this.has) items.push('이어하기');
