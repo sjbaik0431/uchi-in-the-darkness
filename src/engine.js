@@ -276,20 +276,41 @@ U.fx = {
     this.list.push({ pillar: true, x: x, y: y, z: z || 0, h: h || 120, life: .34, max: .34,
       col: col || 'rgba(190,225,255,.9)' });
   },
-  text: function (x, y, s, col) {
-    this.list.push({ txt: s, x: x, y: y, vy: -30, life: .7, max: .7, col: col || '#fff' });
+  text: function (x, y, s, col, size, life) {
+    this.list.push({ txt: s, x: x, y: y, vy: -30, life: life || .7, max: life || .7, col: col || '#fff', size: size || 8 });
   },
+  /* 후광 — 겹쳐 그리는(가산) 방사형 빛. 타격·예고·폭발에 얹는다. */
+  halo: function (x, y, o) {
+    o = o || {}; var k = U.fxLite ? .5 : 1;
+    this.list.push({ halo: true, x: x, y: y, z: o.z || 0, r: o.r || 40, life: o.life || .3, max: o.life || .3,
+      col: o.col || '#ffffff', a: (o.a === undefined ? .85 : o.a) * k });
+  },
+  /* 광선 — 한 방향으로 길게 뻗는 빛줄기. 광폭 공격의 궤적. */
+  beam: function (x, y, dir, o) {
+    o = o || {}; var k = U.fxLite ? .6 : 1;
+    this.list.push({ beam: true, x: x, y: y, z: o.z || 0, dir: dir || 1, len: o.len || 90, w: (o.w || 8) * k,
+      life: o.life || .22, max: o.life || .22, col: o.col || '#ffffff', a: U.fxLite ? .6 : 1 });
+  },
+  /* 방사선 — 타격점에서 사방으로 터지는 빛살. */
+  rays: function (x, y, o) {
+    o = o || {};
+    this.list.push({ rays: true, x: x, y: y, z: o.z || 0, n: o.n || 10, len: o.len || 40, col: o.col || '#ffffff',
+      life: o.life || .28, max: o.life || .28, seed: Math.random() * 6.28, a: U.fxLite ? .55 : 1 });
+  },
+  vig: 0, vigCol: '#ff2030', vigMax: .3,
+  vignette: function (col, t) { if (U.fxLite) t *= .5; this.vig = Math.max(this.vig, t); this.vigMax = Math.max(.001, this.vig); this.vigCol = col || '#ff2030'; },
   stop: function (t) { this.hitstop = Math.max(this.hitstop, t); },
   bang: function (c, t) { this.flash = t || .08; this.flashCol = c || '#fff'; },
 
   update: function (dt) {
     if (this.flash > 0) this.flash -= dt;
+    if (this.vig > 0) this.vig -= dt;
     for (var i = this.list.length - 1; i >= 0; i--) {
       var p = this.list[i];
       p.life -= dt;
       if (p.life <= 0) { this.list.splice(i, 1); continue; }
       if (p.txt) { p.y += p.vy * dt; p.vy *= 0.92; continue; }
-      if (p.slash || p.ring || p.shock || p.streak || p.pillar) continue;   // 반지름·알파는 draw 에서 계산
+      if (p.slash || p.ring || p.shock || p.streak || p.pillar || p.halo || p.beam || p.rays) continue;   // 반지름·알파는 draw 에서 계산
       p.x += p.vx * dt; p.y += p.vy * dt;
       p.vy += p.grav * dt; p.vx *= 0.96;
     }
@@ -303,7 +324,9 @@ U.fx = {
       ctx.save();
       ctx.globalAlpha = Math.min(1, t * 1.6);
       if (p.txt) {
-        ctx.fillStyle = p.col; ctx.font = '8px "Malgun Gothic"'; ctx.textAlign = 'center';
+        ctx.font = (p.size || 8) + 'px "Malgun Gothic"'; ctx.textAlign = 'center';
+        if (p.size > 10) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,6,10,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(p.txt, px, py); }
+        ctx.fillStyle = p.col;
         ctx.fillText(p.txt, px, py);
       } else if (p.slash) {
         // 참격 — 바깥 궤적 + 안쪽 흰 심지 2겹. arc>1 이면 대회전(백스핀)
@@ -346,6 +369,34 @@ U.fx = {
         ctx.globalAlpha = Math.min(.8, t * 1.4);
         ctx.strokeStyle = p.col; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(px, py, 8 + (1 - t) * 26, 3 + (1 - t) * 9, 0, 0, 6.3); ctx.stroke();
+      } else if (p.halo) {
+        var hr = p.r * (1 + (1 - t) * .45);
+        ctx.globalCompositeOperation = 'lighter';
+        var hg = ctx.createRadialGradient(px, py, 1, px, py, hr);
+        hg.addColorStop(0, '#ffffff'); hg.addColorStop(.25, p.col); hg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = Math.min(1, t * 1.4) * p.a; ctx.fillStyle = hg;
+        ctx.fillRect(px - hr, py - hr, hr * 2, hr * 2);
+      } else if (p.beam) {
+        ctx.globalCompositeOperation = 'lighter';
+        var bx1 = px + p.dir * p.len;
+        var bg = ctx.createLinearGradient(px, py, bx1, py);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(.2, p.col); bg.addColorStop(1, 'rgba(0,0,0,0)');
+        var bw = p.w * (.35 + t * .9), x0 = Math.min(px, bx1);
+        ctx.globalAlpha = Math.min(.8, t * 1.4) * p.a; ctx.fillStyle = bg;
+        ctx.fillRect(x0, py - bw, p.len, bw * 2);
+        ctx.globalAlpha = Math.min(1, t * 1.8) * p.a;
+        ctx.fillRect(x0, py - bw * .3, p.len * .8, bw * .6);
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = Math.min(.9, t * 1.6) * p.a;
+        ctx.fillRect(Math.min(px, px + p.dir * p.len * .55), py - 0.6, p.len * .55, 1.2);
+      } else if (p.rays) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = p.col; ctx.lineCap = 'round'; ctx.globalAlpha = Math.min(1, t * 1.5) * p.a;
+        for (var ri = 0; ri < p.n; ri++) {
+          var ra = p.seed + ri / p.n * 6.2832, r0 = 4 + (1 - t) * p.len * .35, r1 = 6 + (1 - t) * p.len * (ri % 2 ? .7 : 1);
+          ctx.lineWidth = (ri % 2 ? 1 : 2) * (.5 + t);
+          ctx.beginPath(); ctx.moveTo(px + Math.cos(ra) * r0, py + Math.sin(ra) * r0 * .8);
+          ctx.lineTo(px + Math.cos(ra) * r1, py + Math.sin(ra) * r1 * .8); ctx.stroke();
+        }
       } else if (p.streak) {
         ctx.globalAlpha = Math.min(.9, t * 1.6);
         ctx.strokeStyle = p.col; ctx.lineCap = 'round'; ctx.lineWidth = 2 + 2.4 * t;

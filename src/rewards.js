@@ -125,6 +125,7 @@ U.Game.prototype.drawReward = function (ctx) {
   var rows = [['포상금', '+' + r.gold + ' 냥', '#ffd860'], ['경험', '+' + r.exp, '#e8dcc8']];
   Object.keys(r.ore || {}).forEach(function (k) { rows.push([k, '+' + r.ore[k], '#cfe0ff']); });
   rows.push(['능력 포인트', '+' + r.points, '#b8f0b8']);
+  (r.extra || []).forEach(function (x) { rows.push(x); });
   for (i = 0; i < rows.length; i++) {
     var a = U.clamp((t - .9 - i * .22) * 4, 0, 1); if (a <= 0) continue;
     var rx = 70 + (1 - a) * -40;

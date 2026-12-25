@@ -586,6 +586,7 @@ U.Player.prototype.update = function (dt, w) {
     this.vy = 0; this.vx = 0; this.iframe = 1.0;
     U.fx.text(this.x + 6, this.y - 10, '추락', '#d88');
     if (s.hp <= 0) this.die('추락');
+    else if (this.g.onFall) this.g.onFall();
   }
   // 안전 지점은 앞뒤로 땅이 이어진 곳에서만 기록한다 (가장자리에 기록하면 되살아나자마자 또 떨어진다)
   if (this.onGround && this.state.charAt(0) !== 'a') {

@@ -255,7 +255,7 @@ U.Game.prototype.respawn = function (reason) {
     if (this.boss.shadow) this.boss.shadow.dead = true;
   }
   if (this.stage.hell) this.hellRestart();
-  this.say('', '', reason + ' — 다시 일어선다.');
+  this.say('', '', reason + ' — 다시 일어선다.  남은 목숨 ' + Math.max(0, this.save.lives == null ? 3 : this.save.lives));
 };
 
 // ─────────────────────────────── 갱신
@@ -514,7 +514,7 @@ U.Game.prototype.drawHUD = function (ctx) {
   ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(9, 9, bw * U.clamp(s.hp / s.hpMax, 0, 1), 1);
 
   // 상태이상 표시
-  var pl = this.player, sy2 = 44;
+  var pl = this.player, sy2 = 56;
   if (pl.freezeT > 0) { ctx.fillStyle = '#8fe0ff'; ctx.fillText('❄ 빙결 — 연타!', 8, sy2); sy2 += 10; }
   if (pl.maimT > 0) { ctx.fillStyle = '#ff6a6a'; ctx.fillText('✚ 중상 ' + Math.ceil(pl.maimT) + '초 (이동↓ 공격↓ · E로 치료)', 8, sy2); }
 
@@ -811,7 +811,7 @@ U.TitleScene.prototype.draw = function (ctx) {
   var items = [];
   if (this.has) items.push('이어하기');
   items.push('새로 시작');
-  items.push('난이도 :  ' + ['順 순', '常 상', '逆 역'][this.diff - 1]);
+  items.push('난이도 :  ' + ['順 순', '常 상', '逆 역'][this.diff - 1] + '   (목숨 ' + (U.LIVES_BY_DIFF ? U.LIVES_BY_DIFF[this.diff] : 3) + ')');
   ctx.font = '11px "Malgun Gothic"';
   for (i = 0; i < items.length; i++) {
     ctx.fillStyle = i === this.idx ? '#ffe8b0' : '#7a7488';
