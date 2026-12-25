@@ -820,8 +820,9 @@ U.TitleScene.prototype.draw = function (ctx) {
   }
   if (U.meta && U.meta.hell()) { ctx.fillStyle = '#ffd860'; ctx.font = '9px "Malgun Gothic"'; ctx.fillText('天劍 해금 — 새 게임 시작 시 장착', U.W / 2, 232); }
   ctx.fillStyle = '#3a3448'; ctx.font = '8px "Malgun Gothic"';
-  ctx.fillText('← → 이동  ·  Space 점프  ·  S 약공격  ·  A 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 26);
-  ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 14);
+  ctx.fillText('← → 이동  ·  Space 점프  ·  S 약공격  ·  A 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 31);
+  ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 19);
+  ctx.fillStyle = '#8fa0e0'; ctx.fillText('장마다 목숨 제한 · 타격 점수와 콤보 · G 눈부심 줄이기 · N 낭독 · 모바일은 터치 조작', U.W / 2, U.H - 7);
 };
 
 // ═══════════════════════════════════════════════ 엔딩

@@ -2,7 +2,7 @@
    · 광폭 공격(큰 일격·연타 마무리·보스기): 예고 후광 → 궤적 광선 → 피격 순간 섬광·충격파·방사선·비네팅
    · 보통 공격: 작은 불꽃과 빛줄기만
    · 색은 적 팀색(U.TEAMCOL)을 따른다.
-   · [L] 키 : 눈부심 줄이기 (섬광·비네팅·광선을 절반 이하로, 저장됨) */
+   · [G] 키 : 눈부심 줄이기 (섬광·비네팅·광선을 절반 이하로, 저장됨) */
 (function () {
   var KEY = 'uchi_fxlite_v1';
   try { U.fxLite = localStorage.getItem(KEY) === '1'; } catch (e) { U.fxLite = false; }
@@ -110,7 +110,7 @@
       ctx.font = 'bold 9px "Malgun Gothic"'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(8,6,12,.75)'; ctx.fillRect(U.W / 2 - 70, 58, 140, 14);
       ctx.fillStyle = '#ffe8b0';
-      ctx.fillText('눈부심 줄이기 ' + (U.fxLite ? '켬' : '끔') + '  ([L] 전환)', U.W / 2, 68);
+      ctx.fillText('눈부심 줄이기 ' + (U.fxLite ? '켬' : '끔') + '  ([G] 전환)', U.W / 2, 68);
       ctx.restore();
     }
     return r;
@@ -125,7 +125,7 @@
   };
   if (typeof addEventListener === 'function') {
     addEventListener('keydown', function (e) {
-      if (e.code === 'KeyL' && U.scene && U.scene instanceof U.Game) U.toggleFxLite(U.scene);
+      if (e.code === 'KeyG' && U.scene && U.scene instanceof U.Game) U.toggleFxLite(U.scene);
     });
   }
 })();
