@@ -243,6 +243,45 @@
     ctx.restore();
   };
 
+  /* ───────── 화상 — 붉은 교도(sword)의 칼에 베이면 3초간 불에 타며 피해를 입는다 ───────── */
+  var BURN_LEN = 3, BURN_DPS = 3;
+  U.ENEMY.sword.burn = true;
+  var eMelee = U.Enemy.prototype.meleeHit;
+  U.Enemy.prototype.meleeHit = function () {
+    var n0 = this.g.hits.length, r = eMelee.apply(this, arguments);
+    if (this.d.burn && this.g.hits.length > n0) this.g.hits[this.g.hits.length - 1].status = 'burn';
+    return r;
+  };
+  var pStatus = P.applyStatus;
+  P.applyStatus = function (kind) {
+    if (kind !== 'burn') return pStatus.apply(this, arguments);
+    if (!(this.burnT > 0)) { U.fx.text(this.x + 6, this.y - 22, '화상!', '#ff8a30'); U.audio.sfx('warn'); }
+    this.burnT = BURN_LEN; this.burnTick = 0;
+  };
+  var pCure = P.cure;
+  P.cure = function () { if (this.burnT > 0) { this.burnT = 0; U.fx.text(this.x + 6, this.y - 26, '불길이 꺼졌다', '#9ae8b0'); } return pCure.apply(this, arguments); };
+  var pUpd2 = P.update;
+  P.update = function (dt, w) {
+    if (this.burnT > 0 && !this.dead) {
+      this.burnT -= dt; this.burnTick = (this.burnTick || 0) + dt;
+      if (Math.random() < dt * 22) U.fx.spawn(this.x + 3 + Math.random() * 10, this.y + 6 + Math.random() * 18, 1, { col: Math.random() < .5 ? '#ff7a20' : '#ffd060', spd: 25, life: .45, grav: -90, z: this.z });
+      if (this.burnTick >= .5) {                                // 0.5초마다 1.5씩 = 초당 3
+        this.burnTick -= .5;
+        var s = this.g.save; s.hp -= BURN_DPS * .5;
+        U.fx.text(this.x + 6, this.y - 14, '-' + (BURN_DPS * .5), '#ff8a30');
+        if (s.hp <= 0) { s.hp = 0; this.die('화상'); }
+      }
+      if (this.burnT <= 0) this.burnT = 0;
+    }
+    return pUpd2.apply(this, arguments);
+  };
+  var pDraw2 = P.draw;
+  P.draw = function (ctx, cx, cy) {
+    var r = pDraw2.apply(this, arguments);
+    if (this.burnT > 0) { ctx.fillStyle = 'rgba(255,110,20,' + (.14 + .08 * Math.sin(Date.now() / 30)) + ')'; ctx.fillRect(this.x - cx - 2, this.y - cy - 2 - this.z * U.DEPTH, this.w + 4, this.h + 4); }
+    return r;
+  };
+
   /* ───────── 길동 [S] 화살비 — 화면 중앙으로 신호 화살 한 발 → 2초 뒤 보이는 화면 전체에 3초간 화살비 ───────── */
   U.ArrowRain = function (x, y, z, dmg) {
     this.x = x; this.y = y; this.w = 1; this.h = 1; this.z = z || 0; this.dmg = dmg;
