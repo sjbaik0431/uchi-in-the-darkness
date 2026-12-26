@@ -199,11 +199,8 @@ U.Player.prototype.attack = function (heavy) {
 
   // 모션별 초기 이동 — 포즈 시트의 동선을 그대로 옮긴다
   var m = d.motion;
-  if (m === 'slam') { this.vy = -(d.leap || 250); this.onGround = false; this.vx += this.face * 70; }
-  else if (m === 'kick') { this.vx = this.face * (d.lunge || 300); this.iframe = Math.max(this.iframe, .1); }
-  else if (m === 'backspin') { this.vx += this.face * 30; }
-  else if (m === 'thrust') { this.vx += this.face * 50; }
-  else { this.vx += this.face * (now === 2 ? 90 : 40); }   // 길동/기본
+  if (m === 'slam') { this.vy = -(d.leap || 250); this.onGround = false; this.vx += this.face * 70; }      // 강공격(K)만 도약한다
+  else { this.vx = 0; if (m === 'kick') this.iframe = Math.max(this.iframe, .1); }                          // 기본 공격은 제자리에서 휘두른다
 };
 
 U.Player.prototype.spawnHit = function () {
@@ -519,6 +516,7 @@ U.Player.prototype.update = function (dt, w) {
     } else if (In.hit('atk')) { this.attack(false); this.spawnHitPending = true; }
     else if (In.hit('heavy')) { this.attack(true); this.spawnHitPending = true; }
     else if (In.hit('magi')) { this.magiBurst(); }
+    else if (In.hit('qi')) { this.qi(); }              // [S] 푸른 검기
     else if (In.hit('skill')) { this.skill(); }        // [D] 광역 스킬
     else if (In.hit('use')) { this.heal(); }          // [E] 회복 스킬
     else if (In.hit('wire')) {

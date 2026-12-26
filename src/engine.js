@@ -55,10 +55,10 @@ U.input = {
   map: {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
     Space: 'jump',
-    KeyS: 'atk',        // 약공격
-    KeyA: 'heavy',      // 강공격
+    KeyA: 'atk',        // 기본 공격 (제자리)
+    KeyS: 'qi',         // 푸른 검기
     KeyL: 'dash',       // 회피
-    KeyJ: 'atk', KeyK: 'heavy',        // 예전 배치도 계속 통하게 남겨둔다
+    KeyJ: 'atk', KeyK: 'heavy',        // 강공격(슬램)은 K 로 옮겼다
     KeyI: 'guard', ShiftLeft: 'wire', ShiftRight: 'wire',
     KeyQ: 'swap', KeyE: 'use', Tab: 'menu', Escape: 'menu',
     Enter: 'confirm', KeyF: 'magi', KeyD: 'skill'

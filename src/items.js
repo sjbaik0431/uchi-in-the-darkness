@@ -1,0 +1,218 @@
+/* items.js — 아이템(물약)·MP·푸른 검기
+   · 초록 물약 = 체력 회복, 파란 물약 = MP 회복. 장을 시작할 때 맵 곳곳에 무작위로 놓이고, 적이 가끔 떨어뜨린다.
+   · MP 는 새 자원(최대 100, 천천히 차오름). 푸른 검기 [S] 가 MP 를 쓴다. (마기와는 별개)
+   · 푸른 검기: 적을 뚫고 날아가는 검기. 날아오는 적 투사체도 베어 없앤다. */
+(function () {
+  var G = U.Game.prototype, P = U.Player.prototype, PK = U.Pickup.prototype;
+  var MP_MAX = 100, QI_COST = 12, QI_CD = .4;
+  U.MP_MAX = MP_MAX; U.QI_COST = QI_COST;
+
+  /* ───────── MP 저장 항목 ───────── */
+  function ensureMp(s) { if (s.mpMax === undefined) s.mpMax = MP_MAX; if (s.mp === undefined) s.mp = s.mpMax; }
+  var ns = U.newSave;
+  U.newSave = function () { var s = ns.apply(this, arguments); ensureMp(s); return s; };
+
+  /* ───────── 물약 ───────── */
+  var POTION = {
+    hp: { name: '초록 물약', col: '#58e07a', dk: '#1f7a3a', glow: 'rgba(110,255,150,.55)', val: 40 },
+    mp: { name: '파란 물약', col: '#5aa8ff', dk: '#1f4aa0', glow: 'rgba(120,180,255,.6)', val: 45 }
+  };
+  U.POTION = POTION;
+
+  var pkUpd = PK.update, pkDraw = PK.draw;
+  PK.update = function (dt, g) {
+    var pt = POTION[this.type === 'potion_hp' ? 'hp' : this.type === 'potion_mp' ? 'mp' : ''];
+    if (!pt) return pkUpd.apply(this, arguments);
+    this.t += dt;
+    if (this.taken) return;
+    if (this.life !== undefined) { this.life -= dt; if (this.life <= 0) { this.taken = true; return; } }   // 적이 떨군 물약은 오래 두면 사라진다
+    var p = g.player;
+    if (p.dead) return;
+    if (U.aabb({ x: this.x - 6, y: this.y - 8, w: 24, h: 28 }, p) && U.zHit(this, p, .5)) {
+      this.taken = true;
+      var s = g.save; ensureMp(s);
+      if (this.type === 'potion_hp') {
+        var before = s.hp; s.hp = Math.min(s.hpMax, s.hp + pt.val);
+        U.fx.text(this.x + 6, this.y - 6, '체력 +' + Math.round(s.hp - before), pt.col);
+      } else {
+        var b2 = s.mp; s.mp = Math.min(s.mpMax, s.mp + pt.val);
+        U.fx.text(this.x + 6, this.y - 6, 'MP +' + Math.round(s.mp - b2), pt.col);
+      }
+      U.audio.sfx('ok');
+      U.fx.ring(this.x + 6, this.y + 4, { z: this.z, r0: 3, r1: 26, life: .35, col: pt.col, lw: 2 });
+      U.fx.spawn(this.x + 6, this.y + 4, 12, { col: pt.col, spd: 90, life: .5, grav: -30, z: this.z });
+      U.fx.halo(this.x + 6, this.y + 4, { r: 30, col: pt.col, life: .3, z: this.z, a: .7 });
+    }
+  };
+  PK.draw = function (ctx, cx, cy) {
+    var pt = POTION[this.type === 'potion_hp' ? 'hp' : this.type === 'potion_mp' ? 'mp' : ''];
+    if (!pt) return pkDraw.apply(this, arguments);
+    if (this.taken) return;
+    var blink = this.life !== undefined && this.life < 3 && Math.floor(this.t * 8) % 2;
+    if (blink) return;
+    cy += this.z * U.DEPTH;
+    var x = this.x - cx, y = this.y - cy + Math.sin(this.t * 2.4) * 2, sc = U.zsc(this.z);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.28)';
+    ctx.beginPath(); ctx.ellipse(x + 5, this.y + 12 - cy, 6 * sc, 2.4, 0, 0, 6.3); ctx.fill();
+    // 후광
+    var gl = ctx.createRadialGradient(x + 5, y + 6, 1, x + 5, y + 6, 15);
+    gl.addColorStop(0, pt.glow); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = .65 + .25 * Math.sin(this.t * 4); ctx.fillStyle = gl; ctx.fillRect(x - 10, y - 9, 30, 30); ctx.globalAlpha = 1;
+    // 병 — 목·마개·몸통·액체·반사
+    ctx.fillStyle = '#d8c8a8'; ctx.fillRect(x + 3, y - 1, 4, 2);                 // 마개
+    ctx.fillStyle = 'rgba(220,235,245,.9)'; ctx.fillRect(x + 3.5, y + 1, 3, 3);    // 목
+    ctx.fillStyle = 'rgba(210,230,245,.85)';
+    ctx.beginPath(); ctx.arc(x + 5, y + 8, 5.2, 0, 6.3); ctx.fill();               // 몸통
+    ctx.fillStyle = pt.dk; ctx.beginPath(); ctx.arc(x + 5, y + 8.6, 4.2, 0, 6.3); ctx.fill();
+    ctx.fillStyle = pt.col; ctx.beginPath(); ctx.arc(x + 5, y + 8.2, 4.2, Math.PI * .1, Math.PI * .9 + Math.PI * .9); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x + 2.6, y + 5.5, 1.6, 2.6);   // 반사
+    ctx.restore();
+  };
+
+  /* ───────── 맵 곳곳에 무작위 배치 ───────── */
+  var load = G.loadChapter;
+  G.loadChapter = function (n) {
+    var r = load.apply(this, arguments);
+    ensureMp(this.save);
+    var w = this.world, tw = w.tw, T = U.TILE, placed = 0, tries = 0;
+    var want = 8 + Math.floor(tw / 50);            // 장 길이에 비례 — 보통 10~14개
+    var bx = this.bossSpawn ? this.bossSpawn.x / T : tw;
+    while (placed < want && tries++ < want * 30) {
+      var x = Math.floor(14 + Math.random() * (Math.min(tw - 14, bx - 6) - 14));
+      if (x < 14 || !w.hasGround[x - 1] || !w.hasGround[x] || !w.hasGround[x + 1]) continue;
+      var px = x * T + Math.random() * T, py = w.groundY(px) - 18;
+      // 이웃한 물약과 너무 붙지 않게
+      var near = false;
+      for (var i = 0; i < this.pickups.length; i++) { var q = this.pickups[i]; if (q.type.indexOf('potion') === 0 && Math.abs(q.x - px) < 80) { near = true; break; } }
+      if (near) continue;
+      this.pickups.push(new U.Pickup(Math.random() < .58 ? 'potion_hp' : 'potion_mp', px, py));
+      placed++;
+    }
+    return r;
+  };
+
+  /* 적이 떨어뜨리는 물약 */
+  var kill = G.onKill;
+  G.onKill = function (e) {
+    var r = kill.apply(this, arguments);
+    var chance = e.isBoss ? 1 : .09, hp = this.save.hp / this.save.hpMax, mp = this.save.mp / (this.save.mpMax || MP_MAX);
+    if (Math.random() < chance) {
+      var type = (hp < mp ? 'potion_hp' : 'potion_mp');           // 더 모자란 쪽을 준다
+      if (Math.random() < .3) type = type === 'potion_hp' ? 'potion_mp' : 'potion_hp';
+      var pk = new U.Pickup(type, e.x + 2, e.y + 6); pk.z = e.z || 0; pk.life = 14;
+      this.pickups.push(pk);
+      U.fx.spawn(e.x + 6, e.y + 8, 6, { col: POTION[type === 'potion_hp' ? 'hp' : 'mp'].col, spd: 80, life: .4, z: e.z });
+    }
+    return r;
+  };
+
+  /* ───────── MP 자연 회복 + HUD ───────── */
+  var upd = G.update;
+  G.update = function (dt) {
+    var r = upd.apply(this, arguments);
+    var s = this.save; ensureMp(s);
+    if (!this.paused && !this.player.dead && s.mp < s.mpMax) s.mp = Math.min(s.mpMax, s.mp + 1.8 * dt);
+    return r;
+  };
+  var hud = G.drawHUD;
+  G.drawHUD = function (ctx) {
+    var r = hud.apply(this, arguments), s = this.save; ensureMp(s);
+    var bw = 108, k = U.clamp(s.mp / s.mpMax, 0, 1);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(8, 47, bw + 2, 6);
+    ctx.fillStyle = '#2f6fd8'; ctx.fillRect(9, 48, bw * k, 4);
+    ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(9, 48, bw * k, 1);
+    ctx.fillStyle = '#9ec4ff'; ctx.font = '7px "Malgun Gothic"'; ctx.textAlign = 'left';
+    ctx.fillText("MP " + Math.round(s.mp), 122, 53);
+    ctx.restore();
+    return r;
+  };
+
+  /* ───────── 푸른 검기 ───────── */
+  U.QiWave = function (x, y, dir, z, dmg, big) {
+    this.x = x; this.y = y; this.w = 28; this.h = 22; this.dir = dir; this.vx = dir * 430; this.vy = 0;
+    this.z = z || 0; this.dmg = dmg; this.life = .95; this.dead = false; this.hitList = []; this.t = 0; this.big = !!big;
+    this.owner = 'player'; this.kind = 'qi';
+  };
+  U.QiWave.prototype.update = function (dt, w, g) {
+    this.t += dt; this.life -= dt;
+    this.x += this.vx * dt;
+    if (this.life <= 0) this.dead = true;
+    var cx = this.x + this.w / 2, cy = this.y + this.h / 2;
+    if (this.x < 0 || this.x > w.w) { this.dead = true; return; }      // 검기는 지형을 통과한다
+    // 꼬리 불티
+    U.fx.spawn(cx - this.dir * 8, cy + (Math.random() - .5) * 14, 1, { col: Math.random() < .5 ? '#9fd8ff' : '#ffffff', spd: 40, life: .28, z: this.z });
+    var box = { x: this.x, y: this.y - 4, w: this.w, h: this.h + 8 }, i, e;
+    for (i = 0; i < g.enemies.length; i++) {
+      e = g.enemies[i];
+      if (e.dead || this.hitList.indexOf(e) >= 0) continue;
+      if (U.aabb(box, e) && U.zHit(this, e, .5)) {
+        this.hitList.push(e);                                    // 관통 — 한 번 맞힌 적은 다시 맞히지 않는다
+        e.hurt(this.dmg, this.dir, .12);
+        U.fx.ring(e.x + e.w / 2, e.y + e.h * .45, { z: this.z, r0: 3, r1: 20, life: .22, col: '#bfe4ff', lw: 2 });
+        U.fx.spawn(e.x + e.w / 2, e.y + e.h * .45, 7, { col: '#bfe4ff', spd: 130, life: .3, z: this.z });
+        U.camera.kick(1.5);
+      }
+    }
+    for (i = 0; i < g.projectiles.length; i++) {                  // 날아오는 적 투사체를 벤다
+      var pr = g.projectiles[i];
+      if (pr === this || pr.dead || pr.owner === 'player' || pr.kind === 'qi') continue;
+      if (U.aabb(box, { x: pr.x - 4, y: pr.y - 4, w: 8, h: 8 }) && U.zHit(this, pr, .6)) {
+        pr.dead = true; U.fx.spawn(pr.x, pr.y, 6, { col: '#bfe4ff', spd: 90, life: .25, z: this.z });
+      }
+    }
+  };
+  U.QiWave.prototype.draw = function (ctx, cx, cy) {
+    cy += this.z * U.DEPTH;
+    var x = this.x - cx + this.w / 2, y = this.y - cy + this.h / 2, d = this.dir, sc = U.zsc(this.z) * (this.big ? 1.2 : 1);
+    var fade = Math.min(1, this.life * 4), pulse = .85 + .15 * Math.sin(this.t * 40);
+    ctx.save(); ctx.translate(x, y); ctx.scale(d * sc, sc); ctx.globalAlpha = fade;
+    ctx.globalCompositeOperation = 'lighter';
+    // 긴 잔광 꼬리
+    var tail = ctx.createLinearGradient(-46, 0, 6, 0);
+    tail.addColorStop(0, 'rgba(40,120,255,0)'); tail.addColorStop(1, 'rgba(90,180,255,.55)');
+    ctx.fillStyle = tail; ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(4, -9); ctx.lineTo(4, 9); ctx.closePath(); ctx.fill();
+    // 초승달 검기 — 큰 호에서 작은 호를 뺀 모양
+    ctx.fillStyle = 'rgba(70,160,255,.9)';
+    ctx.beginPath(); ctx.arc(-6, 0, 15 * pulse, -1.15, 1.15); ctx.arc(-12, 0, 13 * pulse, 1.05, -1.05, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(200,235,255,.95)';
+    ctx.beginPath(); ctx.arc(-6, 0, 15 * pulse, -1.0, 1.0); ctx.arc(-9, 0, 13.5 * pulse, .92, -.92, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, -1, 16, 2);                                          // 중심 흰 선
+    var gl = ctx.createRadialGradient(8, 0, 1, 8, 0, 18);
+    gl.addColorStop(0, 'rgba(180,225,255,.8)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(-10, -18, 36, 36);
+    ctx.restore();
+  };
+
+  P.qi = function () {
+    if (this.dead || this.stun > 0 || this.freezeT > 0) return;
+    var s = this.g.save; ensureMp(s);
+    if (this.qiCd > 0) return;
+    if (s.mp < QI_COST) {
+      U.audio.sfx('cancel'); U.fx.text(this.x + 6, this.y - 14, 'MP 부족', '#7fa8e8');
+      this.qiCd = .25; return;
+    }
+    s.mp -= QI_COST; this.qiCd = QI_CD;
+    // 제자리에서 베어 올린다 — 이동하지 않는다. 공격 모션만 빌리고(magiMove) 판정은 검기가 맡는다.
+    this.vx = 0;
+    this.setState(this.who === 'uchi' ? 'atk1' : 'atk1'); this.atkIdx = 0; this.magiMove = true; this.attacked = true;
+    this.qiPend = .12;
+    U.audio.sfx('slash2');
+  };
+  P.qiFire = function () {
+    var cx = this.x + this.w / 2 + this.face * 12, cy = this.y + this.h * .45 - 11;
+    var dmg = (this.who === 'uchi' ? 15 : 12) * this.dmgMul();
+    this.g.projectiles.push(new U.QiWave(cx, cy, this.face, this.z, dmg, this.who === 'uchi'));
+    U.audio.sfx('magi'); U.camera.kick(2);
+    U.fx.halo(cx, cy + 11, { r: 26, col: '#7fc0ff', life: .22, z: this.z });
+    U.fx.beam(cx - this.face * 6, cy + 11, this.face, { len: 70, w: 5, col: '#7fc0ff', life: .2, z: this.z });
+    U.fx.spawn(cx, cy + 11, 8, { col: '#bfe4ff', spd: 110, life: .3, z: this.z });
+  };
+  var pu = P.update;
+  P.update = function (dt, w) {
+    if (this.qiCd > 0) this.qiCd -= dt;
+    if (this.qiPend > 0) { this.qiPend -= dt; if (this.qiPend <= 0 && !this.dead) this.qiFire(); }
+    return pu.apply(this, arguments);
+  };
+})();
