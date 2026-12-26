@@ -16,6 +16,7 @@ U.Hit = function (o) {
 };
 
 // ───────────────────────────────────────────── 플레이어
+U.TUMBLE_DUR = .46;
 U.Player = function (game, who) {
   this.g = game;
   this.setChar(who || 'uchi');
@@ -380,7 +381,7 @@ U.Player.prototype.skillGildong = function () {
   this.rainT = 1.5; this.rainAcc = 0;
   this.rainX = this.x + this.w / 2 + this.face * 150;
   U.audio.sfx('bow'); U.audio.sfx('warn'); U.camera.kick(3);
-  U.fx.text(this.x + 6, this.y - 18, '화살비', '#ffe8a8');
+  U.fx.text(this.x + 6, this.y - 18, '영역전개', '#ffe8a8');
   U.fx.ring(this.rainX, this.y + this.h, { z: this.z, r0: 10, r1: 130, life: .6, col: 'rgba(255,230,160,.6)', lw: 2, flat: .4 });
 };
 U.Player.prototype.tickRain = function (dt) {
@@ -500,13 +501,22 @@ U.Player.prototype.update = function (dt, w) {
         this.setState('walk');
     }
 
+    var busyAir = this.state.charAt(0) === 'a' || this.state === 'dash' || this.state === 'wire' || this.state === 'hurt' || this.state === 'guard';
     if (In.hit('jump')) this.jumpBuf = .12;
+    if (this.onGround) { this.airJumps = 1; this.tumbleT = 0; }
+    if (this.tumbleT > 0) this.tumbleT = Math.max(0, this.tumbleT - dt);
+    if (this.jumpBuf > 0 && !this.onGround && !(this.coyote > 0) && this.airJumps > 0 && !busyAir) {      // 2단 점프 — 공중제비
+      this.airJumps--; this.vy = -this.jumpV * .92; this.jumpBuf = 0; this.tumbleT = U.TUMBLE_DUR;
+      U.audio.sfx('dash');
+      U.fx.ring && U.fx.ring(this.x + 6, this.y + this.h, '#cfe8ff', 14);
+      U.fx.spawn(this.x + 6, this.y + this.h, 8, { col: '#dfeaff', spd: 70, life: .3, z: this.z });
+    }
     if (this.jumpBuf > 0 && (this.onGround || this.coyote > 0)) {
       this.vy = -this.jumpV; this.jumpBuf = 0; this.coyote = 0;
       U.audio.sfx('jump');
       U.fx.spawn(this.x + 6, this.y + this.h, 5, { col: '#8a7a6a', spd: 50, life: .25 });
     }
-    if (!In.held('jump') && this.vy < -90) this.vy = -90;   // 가변 점프 높이
+    if (!In.held('jump') && this.vy < -90 && !(this.tumbleT > 0)) this.vy = -90;   // 가변 점프 높이
 
     if (In.hit('dash') && this.dashCd <= 0) {
       this.setState('dash'); this.dashCd = .55; this.iframe = .16;
@@ -649,6 +659,12 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
     if (k < N) { drawFrame = k; drawFlip = this.turnOld < 0; }          // 이전 방향 → 정면
     else { drawFrame = tot - 1 - k; drawFlip = this.face < 0; }          // 정면 → 새 방향
   }
+  var tum = this.tumbleT > 0 && !this.dead;
+  if (tum) {                                       // 공중제비 — 몸통 중심으로 한 바퀴
+    ctx.save(); ctx.translate(x + D / 2, y + D * .62);
+    ctx.rotate((1 - this.tumbleT / U.TUMBLE_DUR) * Math.PI * 2 * (this.face > 0 ? 1 : -1));
+    ctx.translate(-(x + D / 2), -(y + D * .62));
+  }
   this.spr.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, undefined, sc);
   // 마기 문양 오버레이 — 마기가 오를수록 진해진다
   if (this.who === 'uchi') {
@@ -658,6 +674,7 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
       U.sprites.uchi_magi.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, al, sc);
     }
   }
+  if (tum) ctx.restore();
   ctx.globalAlpha = 1;
   var oc = U.curOutfit && U.curOutfit(this.g.save);
   if (oc && U.GEAR[oc] && !this.dead) {                 // 제복의 반짝임
