@@ -185,6 +185,64 @@
     ctx.restore();
   };
 
+
+  /* ───────── 길동 [S] 폭발 화살 — 맞으면(또는 사거리 끝) 폭발해 범위 안의 적을 3초 기절시킨다 ───────── */
+  U.BOMB_W = 72;                                  // 폭발 가로폭 — 캐릭터 3명 너비
+  U.BombArrow = function (x, y, dir, z, dmg) {
+    this.x = x; this.y = y; this.w = 10; this.h = 5; this.dir = dir; this.vx = dir * 330; this.vy = -8;
+    this.z = z || 0; this.dmg = dmg; this.life = 1.1; this.dead = false; this.t = 0;
+    this.owner = 'player'; this.kind = 'bomb';
+  };
+  U.BombArrow.prototype.update = function (dt, w, g) {
+    this.t += dt; this.life -= dt; this.x += this.vx * dt; this.y += this.vy * dt; this.vy += 40 * dt;
+    U.fx.spawn(this.x - this.dir * 4, this.y + 2, 1, { col: Math.random() < .5 ? '#ff9a3c' : '#ffd890', spd: 30, life: .25, z: this.z });
+    var i, e, hit = this.life <= 0;
+    if (!hit) for (i = 0; i < g.enemies.length; i++) {
+      e = g.enemies[i];
+      if (!e.dead && U.aabb({ x: this.x - 3, y: this.y - 4, w: 14, h: 12 }, e) && U.zHit(this, e, .5)) { hit = true; break; }
+    }
+    if (!hit && w.solidAt(this.x + (this.dir > 0 ? 8 : 0), this.y - this.z * 0 )) { /* 깊이 보정 전 좌표라 지형은 무시 */ }
+    if (hit) { this.explode(g); this.dead = true; }
+  };
+  U.BombArrow.prototype.explode = function (g) {
+    var cx = this.x + 5, cy = this.y, half = U.BOMB_W / 2, n = 0;
+    U.audio.sfx('boom'); U.camera.kick(6);
+    U.fx.halo(cx, cy, { r: 60, col: '#ffb050', life: .4, z: this.z, a: .9 });
+    U.fx.ring(cx, cy, { z: this.z, r0: 6, r1: half + 6, life: .38, col: '#ffd070', lw: 4, flat: .7 });
+    U.fx.ring(cx, cy, { z: this.z, r0: 3, r1: half - 8, life: .3, col: '#ff6a30', lw: 3, flat: .7 });
+    U.fx.spawn(cx, cy, 26, { col: '#ff8a30', spd: 190, life: .55, z: this.z, grav: 40 });
+    U.fx.spawn(cx, cy, 14, { col: '#fff0c0', spd: 120, life: .35, z: this.z });
+    for (var i = 0; i < g.enemies.length; i++) {
+      var e = g.enemies[i];
+      if (e.dead) continue;
+      var ex = e.x + e.w / 2;
+      if (Math.abs(ex - cx) <= half + e.w / 2 && Math.abs((e.y + e.h / 2) - cy) < 60 && U.zHit(this, e, .6)) {
+        var dir = ex >= cx ? 1 : -1;
+        e.hurt(this.dmg, dir, 3, { brk: true });                  // 방패도 부수는 폭발
+        if (!e.dead) {
+          e.stun = Math.max(e.stun || 0, e.isBoss ? 1.5 : 3);      // 3초 기절 (보스는 1.5초)
+          e.vx = 0;
+          U.fx.text(e.x + 6, e.y - 18, '기절!', '#ffe36a');
+          U.fx.ring(e.x + e.w / 2, e.y - 4, { z: e.z, r0: 4, r1: 14, life: .5, col: '#ffe36a', lw: 2 });
+        }
+        n++;
+      }
+    }
+  };
+  U.BombArrow.prototype.draw = function (ctx, cx, cy) {
+    cy += this.z * U.DEPTH;
+    var x = this.x - cx, y = this.y - cy, sc = U.zsc(this.z);
+    ctx.save(); ctx.translate(x, y); ctx.scale(this.dir * sc, sc);
+    var gl = ctx.createRadialGradient(4, 0, 1, 4, 0, 12);
+    gl.addColorStop(0, 'rgba(255,170,60,.75)'); gl.addColorStop(1, 'rgba(255,100,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(-10, -12, 28, 24);
+    ctx.fillStyle = '#d8c090'; ctx.fillRect(-8, -1, 12, 2);                  // 살대
+    ctx.fillStyle = '#c03020'; ctx.beginPath(); ctx.arc(6, 0, 3.4, 0, 6.3); ctx.fill();   // 화약통
+    ctx.fillStyle = '#ffd070'; ctx.fillRect(5, -1, 2, 2);
+    ctx.fillStyle = '#e8e8f0'; ctx.fillRect(-9, -2, 2, 1); ctx.fillRect(-9, 1, 2, 1);      // 깃
+    ctx.restore();
+  };
+
   P.qi = function () {
     if (this.dead || this.stun > 0 || this.freezeT > 0) return;
     var s = this.g.save; ensureMp(s);
@@ -196,11 +254,19 @@
     s.mp -= QI_COST; this.qiCd = QI_CD;
     // 제자리에서 베어 올린다 — 이동하지 않는다. 공격 모션만 빌리고(magiMove) 판정은 검기가 맡는다.
     this.vx = 0;
+    if (this.who === 'gildong') { this.setState('atk1'); this.atkIdx = 0; this.magiMove = true; this.attacked = true; this.qiPend = .12; U.audio.sfx('bow'); return; }
     this.setState(this.who === 'uchi' ? 'atk1' : 'atk1'); this.atkIdx = 0; this.magiMove = true; this.attacked = true;
     this.qiPend = .12;
     U.audio.sfx('slash2');
   };
   P.qiFire = function () {
+    if (this.who === 'gildong') {
+      var bx = this.x + this.w / 2 + this.face * 10, by = this.y + this.h * .45 - 2;
+      this.g.projectiles.push(new U.BombArrow(bx, by, this.face, this.z, 14 * this.dmgMul()));
+      U.audio.sfx('bow'); U.camera.kick(1);
+      U.fx.spawn(bx, by, 6, { col: '#ffb060', spd: 90, life: .25, z: this.z });
+      return;
+    }
     var cx = this.x + this.w / 2 + this.face * 12, cy = this.y + this.h * .45 - 11;
     var dmg = (this.who === 'uchi' ? 15 : 12) * this.dmgMul();
     this.g.projectiles.push(new U.QiWave(cx, cy, this.face, this.z, dmg, this.who === 'uchi'));
