@@ -9,7 +9,7 @@
   var TIPS = [
     { id: 'move',   txt: '← → 로 이동,  Space 로 점프.  (터치: 왼쪽 조이스틱 · 점프 버튼)',
       when: function (g) { return g.tipClock > 1.2; } },
-    { id: 'atk',    txt: 'A 기본 공격(제자리) · S 우치 푸른 검기·길동 폭발화살(MP) · K 강공격. 물약을 주우면 초록=체력, 파랑=MP.  적을 벨 때마다 점수가 오릅니다.',
+    { id: 'atk',    txt: 'A 기본 공격(제자리) · S 우치 푸른 검기·길동 화살비(MP) · K 강공격. 물약을 주우면 초록=체력, 파랑=MP.  적을 벨 때마다 점수가 오릅니다.',
       when: function (g) { return g.tipClock > 6; } },
     { id: 'near',   txt: '적 머리 위의 ! 는 큰 공격 예고.  L 회피 · I 가드로 피하세요.',
       when: function (g) { return nearEnemy(g, 120); } },

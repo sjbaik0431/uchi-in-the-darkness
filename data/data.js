@@ -327,6 +327,6 @@ U.EPILOGUE = [
 ];
 
 // 챕터 진입 시 자동 재생할 대사 키
-U.CHAPTER_INTRO = ['intro', 'ch0_end', 'ch2_memory', null, null];
+U.CHAPTER_INTRO = ['intro', null, 'ch2_memory', null, null];      // 2장(인덱스 1) 시작 대화는 삭제
 U.BOSS_INTRO = [null, 'ch1_boss', 'ch2_boss', 'ch3_boss', 'ch4_boss'];
 U.CHAPTER_OUTRO = ['ch0_end', 'ch1_end', 'ch2_end', 'ch3_end', null];

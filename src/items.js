@@ -4,7 +4,7 @@
    · 푸른 검기: 적을 뚫고 날아가는 검기. 날아오는 적 투사체도 베어 없앤다. */
 (function () {
   var G = U.Game.prototype, P = U.Player.prototype, PK = U.Pickup.prototype;
-  var MP_MAX = 100, QI_COST = 12, QI_CD = .4;
+  var MP_MAX = 100, QI_COST = 12, QI_CD = .4, RAIN_DELAY = 2, RAIN_LEN = 3, RAIN_TOTAL = 5;
   U.MP_MAX = MP_MAX; U.QI_COST = QI_COST;
 
   /* ───────── MP 저장 항목 ───────── */
@@ -243,15 +243,89 @@
     ctx.restore();
   };
 
+  /* ───────── 길동 [S] 화살비 — 화면 중앙으로 신호 화살 한 발 → 2초 뒤 보이는 화면 전체에 3초간 화살비 ───────── */
+  U.ArrowRain = function (x, y, z, dmg) {
+    this.x = x; this.y = y; this.w = 1; this.h = 1; this.z = z || 0; this.dmg = dmg;
+    this.t = 0; this.acc = 0; this.dead = false; this.owner = 'player'; this.kind = 'rain'; this.drops = [];
+    this.sx = x; this.sy = y;
+  };
+  U.ArrowRain.prototype.update = function (dt, w, g) {
+    this.t += dt;
+    var cam = U.camera, i, d;
+    // 비 시작 — 3초 동안 초당 약 48발. 절반은 화면 안의 적을 조준한다.
+    if (this.t >= RAIN_DELAY && this.t < RAIN_DELAY + RAIN_LEN) {
+      this.acc += dt * 48;
+      while (this.acc >= 1) {
+        this.acc -= 1;
+        var tx, tz, ty, tgt = null;
+        if (Math.random() < .5) {
+          var vis = g.enemies.filter(function (e) { return !e.dead && e.x > cam.x - 10 && e.x < cam.x + U.W + 10; });
+          if (vis.length) tgt = vis[Math.floor(Math.random() * vis.length)];
+        }
+        if (tgt) { tx = tgt.x + tgt.w / 2 + (Math.random() - .5) * 10; tz = tgt.z; ty = tgt.y + tgt.h - 4; }
+        else { tx = cam.x + Math.random() * U.W; tz = Math.random(); ty = w.groundY(tx) - 6; }
+        this.drops.push({ x: tx + 14, y: cam.y - 30 - Math.random() * 40, tx: tx, ty: ty, z: tz, vx: -14, vy: 420 + Math.random() * 80, hit: false });
+      }
+    }
+    for (i = this.drops.length - 1; i >= 0; i--) {
+      d = this.drops[i];
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      if (d.y >= d.ty) { this.land(d, g); this.drops.splice(i, 1); }
+    }
+    if (this.t > RAIN_DELAY + RAIN_LEN && !this.drops.length) this.dead = true;
+  };
+  U.ArrowRain.prototype.land = function (d, g) {
+    U.fx.spawn(d.x, d.ty, 3, { col: '#e8dcb0', spd: 60, life: .2, z: d.z, ang: -Math.PI / 2, spread: 1.6 });
+    for (var i = 0; i < g.enemies.length; i++) {
+      var e = g.enemies[i];
+      if (e.dead) continue;
+      if (Math.abs(e.x + e.w / 2 - d.x) < e.w / 2 + 6 && Math.abs(e.z - d.z) < .4 && d.ty > e.y - 6 && d.ty < e.y + e.h + 14) {
+        e.hurt(this.dmg, d.vx < 0 ? -1 : 1, .3);
+        U.fx.spawn(d.x, d.ty - 6, 4, { col: '#ffe0a0', spd: 80, life: .22, z: d.z });
+        break;
+      }
+    }
+  };
+  U.ArrowRain.prototype.draw = function (ctx, cx, cy) {
+    var i, d, t = this.t;
+    // 신호 화살 — 플레이어 위치에서 화면 중앙 위쪽으로 솟는다
+    if (t < RAIN_DELAY) {
+      var k = Math.min(1, t / .55), mx = U.camera.x + U.W / 2, my = U.camera.y + U.H * .18;
+      var ax = this.sx + (mx - this.sx) * k, ay = this.sy + (my - this.sy) * k - Math.sin(k * Math.PI) * 18;
+      var fade = t < .55 ? 1 : Math.max(0, 1 - (t - .55) / 1.2);
+      ctx.save(); ctx.globalAlpha = fade; ctx.translate(ax - cx, ay - cy);
+      ctx.rotate(Math.atan2(my - this.sy, mx - this.sx) - Math.PI * .1 * k);
+      var gl = ctx.createRadialGradient(4, 0, 1, 4, 0, 14);
+      gl.addColorStop(0, 'rgba(255,240,170,.8)'); gl.addColorStop(1, 'rgba(255,200,80,0)');
+      ctx.fillStyle = gl; ctx.fillRect(-12, -14, 32, 28);
+      ctx.fillStyle = '#e8dcb0'; ctx.fillRect(-8, -1, 16, 2); ctx.fillStyle = '#fff'; ctx.fillRect(8, -1.5, 4, 3);
+      ctx.restore();
+      // 경고: 비가 오기 직전 화면 위가 어두워진다
+      var wv = Math.max(0, (t - .6) / (RAIN_DELAY - .6));
+      ctx.save(); ctx.globalAlpha = .22 * wv; ctx.fillStyle = '#1a1020'; ctx.fillRect(0, 0, U.W, U.H);
+      ctx.globalAlpha = .55 * wv; ctx.fillStyle = '#ffe9a0'; ctx.font = '9px "Malgun Gothic"'; ctx.textAlign = 'center';
+      ctx.fillText('— 화살비 —', U.W / 2, 30); ctx.restore();
+    }
+    ctx.save();
+    for (i = 0; i < this.drops.length; i++) {
+      d = this.drops[i];
+      var sx = d.x - cx, sy = d.y - cy - d.z * U.DEPTH;
+      ctx.strokeStyle = 'rgba(240,226,176,.9)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(sx + 1.2, sy - 10); ctx.lineTo(sx, sy); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 1, 2, 3);
+    }
+    ctx.restore();
+  };
+
   P.qi = function () {
     if (this.dead || this.stun > 0 || this.freezeT > 0) return;
     var s = this.g.save; ensureMp(s);
-    if (this.qiCd > 0) return;
+    if (this.qiCd > 0) { if (this.who === 'gildong' && !this.rainMsgT) { this.rainMsgT = 1; U.fx.text(this.x + 6, this.y - 14, '화살비 준비 중', '#c8b890'); } return; }
     if (s.mp < QI_COST) {
       U.audio.sfx('cancel'); U.fx.text(this.x + 6, this.y - 14, 'MP 부족', '#7fa8e8');
       this.qiCd = .25; return;
     }
-    s.mp -= QI_COST; this.qiCd = QI_CD;
+    s.mp -= QI_COST; this.qiCd = this.who === 'gildong' ? RAIN_TOTAL + 1 : QI_CD;
     // 제자리에서 베어 올린다 — 이동하지 않는다. 공격 모션만 빌리고(magiMove) 판정은 검기가 맡는다.
     this.vx = 0;
     if (this.who === 'gildong') { this.setState('atk1'); this.atkIdx = 0; this.magiMove = true; this.attacked = true; this.qiPend = .12; U.audio.sfx('bow'); return; }
@@ -261,10 +335,10 @@
   };
   P.qiFire = function () {
     if (this.who === 'gildong') {
-      var bx = this.x + this.w / 2 + this.face * 10, by = this.y + this.h * .45 - 2;
-      this.g.projectiles.push(new U.BombArrow(bx, by, this.face, this.z, 14 * this.dmgMul()));
-      U.audio.sfx('bow'); U.camera.kick(1);
-      U.fx.spawn(bx, by, 6, { col: '#ffb060', spd: 90, life: .25, z: this.z });
+      var bx = this.x + this.w / 2, by = this.y + this.h * .3;
+      this.g.projectiles.push(new U.ArrowRain(bx, by, this.z, 6 * this.dmgMul()));
+      U.audio.sfx('bow'); U.audio.sfx('whoosh'); U.camera.kick(1);
+      U.fx.spawn(bx, by, 8, { col: '#ffe9a0', spd: 100, life: .3, z: this.z });
       return;
     }
     var cx = this.x + this.w / 2 + this.face * 12, cy = this.y + this.h * .45 - 11;
@@ -277,7 +351,7 @@
   };
   var pu = P.update;
   P.update = function (dt, w) {
-    if (this.qiCd > 0) this.qiCd -= dt;
+    if (this.qiCd > 0) this.qiCd -= dt; if (this.rainMsgT > 0) { this.rainMsgT -= dt; if (this.rainMsgT <= 0) this.rainMsgT = 0; }
     if (this.qiPend > 0) { this.qiPend -= dt; if (this.qiPend <= 0 && !this.dead) this.qiFire(); }
     return pu.apply(this, arguments);
   };
