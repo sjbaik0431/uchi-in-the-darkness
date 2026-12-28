@@ -200,7 +200,7 @@ U.Player.prototype.attack = function (heavy) {
 
   // 모션별 초기 이동 — 포즈 시트의 동선을 그대로 옮긴다
   var m = d.motion;
-  if (m === 'slam') { this.vy = -(d.leap || 250); this.onGround = false; this.vx += this.face * 70; }      // 강공격(K)만 도약한다
+  if (m === 'slam') { this.vy = -(d.leap || 250); this.onGround = false; this.vx += this.face * 70; }      // 강공격(H)만 도약한다
   else { this.vx = 0; if (m === 'kick') this.iframe = Math.max(this.iframe, .1); }                          // 기본 공격은 제자리에서 휘두른다
 };
 

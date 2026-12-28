@@ -433,6 +433,27 @@ U.Game.prototype.tryEnhance = function () {
 
 // ─────────────────────────────── 렌더
 U.Game.prototype.draw = function (ctx) {
+  var self = this;
+  if (U.view3d) U.view3d.draw(this, ctx, function () { self.drawWorld(ctx); });    // [K] 3D 탑뷰
+  else this.drawWorld(ctx);
+
+  if (U.fx.flash > 0) {
+    ctx.save(); ctx.globalAlpha = U.clamp(U.fx.flash * 6, 0, .7);
+    ctx.fillStyle = U.fx.flashCol; ctx.fillRect(0, 0, U.W, U.H); ctx.restore();
+  }
+
+  this.drawHUD(ctx);
+  if (this.dialogue) this.drawDialogue(ctx);
+  if (this.paused) this.drawMenu(ctx);
+
+  if (this.fade > 0.01) {
+    ctx.fillStyle = 'rgba(8,6,12,' + this.fade.toFixed(3) + ')';
+    ctx.fillRect(0, 0, U.W, U.H);
+  }
+};
+
+/* 2D 횡스크롤 화면 */
+U.Game.prototype.drawWorld = function (ctx) {
   var w = this.world, s = this.save;
   var cx = Math.round(U.camera.x + U.camera.ox()), cy = Math.round(U.camera.y + U.camera.oy());
 
@@ -484,20 +505,6 @@ U.Game.prototype.draw = function (ctx) {
       ctx.font = '8px "Malgun Gothic"'; ctx.textAlign = 'center';
       ctx.fillText('→', ex, w.groundY(w.exitX) - cy - 46);
     }
-  }
-
-  if (U.fx.flash > 0) {
-    ctx.save(); ctx.globalAlpha = U.clamp(U.fx.flash * 6, 0, .7);
-    ctx.fillStyle = U.fx.flashCol; ctx.fillRect(0, 0, U.W, U.H); ctx.restore();
-  }
-
-  this.drawHUD(ctx);
-  if (this.dialogue) this.drawDialogue(ctx);
-  if (this.paused) this.drawMenu(ctx);
-
-  if (this.fade > 0.01) {
-    ctx.fillStyle = 'rgba(8,6,12,' + this.fade.toFixed(3) + ')';
-    ctx.fillRect(0, 0, U.W, U.H);
   }
 };
 
@@ -817,8 +824,8 @@ U.TitleScene.prototype.draw = function (ctx) {
   }
   if (U.meta && U.meta.hell()) { ctx.fillStyle = '#ffd860'; ctx.font = '9px "Malgun Gothic"'; ctx.fillText('天劍 해금 — 새 게임 시작 시 장착', U.W / 2, 232); }
   ctx.fillStyle = '#3a3448'; ctx.font = '8px "Malgun Gothic"';
-  ctx.fillText('← → 이동  ·  Space 점프  ·  A 공격(제자리)  ·  S 기술(검기·화살비)  ·  K 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 31);
-  ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  Tab 메뉴', U.W / 2, U.H - 19);
+  ctx.fillText('← → 이동  ·  Space 점프  ·  A 공격(제자리)  ·  S 기술(검기·화살비)  ·  H 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 31);
+  ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  K 2D↔3D 시점  ·  Tab 메뉴', U.W / 2, U.H - 19);
   ctx.fillStyle = '#8fa0e0'; ctx.fillText('장마다 목숨 제한 · 타격 점수와 콤보 · G 눈부심 줄이기 · N 낭독 · 모바일은 터치 조작', U.W / 2, U.H - 7);
 };
 

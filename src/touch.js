@@ -49,7 +49,7 @@
     // [라벨, 동작, 오른쪽 px, 아래 px, 작은 버튼 여부]
     [['공격', 'atk', 96, 38], ['강', 'heavy', 24, 74], ['점프', 'jump', 24, 8],
      ['S기술', 'qi', 168, 78], ['대시', 'dash', 168, 22], ['가드', 'guard', 100, 112], ['기술', 'skill', 30, 144],
-     ['교대', 'swap', 150, 0, 1], ['마기', 'magi', 100, 0, 1], ['확인', 'confirm', 50, 0, 1], ['메뉴', 'menu', 0, 0, 1]
+     ['시점', 'view', 200, 0, 1], ['교대', 'swap', 150, 0, 1], ['마기', 'magi', 100, 0, 1], ['확인', 'confirm', 50, 0, 1], ['메뉴', 'menu', 0, 0, 1]
     ].forEach(function (b) {
       var n = el('div', ''); n.className = 'tb' + (b[4] ? ' s' : ''); n.textContent = b[0];
       if (b[4]) { n.style.top = 'max(8px,env(safe-area-inset-top))'; n.style.right = (b[2] + 8) + 'px'; }

@@ -58,7 +58,8 @@ U.input = {
     KeyA: 'atk',        // 기본 공격 (제자리)
     KeyS: 'qi',         // 푸른 검기
     KeyL: 'dash',       // 회피
-    KeyJ: 'atk', KeyK: 'heavy',        // 강공격(슬램)은 K 로 옮겼다
+    KeyJ: 'atk', KeyH: 'heavy',        // 강공격(슬램)은 H
+    KeyK: 'view',       // 2D ↔ 3D 탑뷰 전환 (src/view3d.js)
     KeyI: 'guard', ShiftLeft: 'wire', ShiftRight: 'wire',
     KeyQ: 'swap', KeyE: 'use', Tab: 'menu', Escape: 'menu',
     Enter: 'confirm', KeyF: 'magi', KeyD: 'skill'
@@ -67,8 +68,8 @@ U.input = {
   keymap: {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
     ' ': 'jump', Spacebar: 'jump',
-    s: 'atk', a: 'heavy', l: 'dash',
-    j: 'atk', k: 'heavy',
+    a: 'atk', s: 'qi', l: 'dash',
+    j: 'atk', h: 'heavy', k: 'view',
     i: 'guard', Shift: 'wire',
     q: 'swap', e: 'use', Tab: 'menu', Escape: 'menu', Enter: 'confirm', f: 'magi', d: 'skill'
   },
