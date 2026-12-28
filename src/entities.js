@@ -502,7 +502,12 @@ U.Player.prototype.update = function (dt, w) {
     }
 
     var busyAir = this.state.charAt(0) === 'a' || this.state === 'dash' || this.state === 'wire' || this.state === 'hurt' || this.state === 'guard';
-    if (In.hit('jump')) this.jumpBuf = .12;
+    // ↓ + 점프 = 판자에서 내려오기
+    if (this.dropT > 0) { this.dropT -= dt; if (this.dropT <= 0) this.dropThru = false; }
+    if (In.hit('jump') && In.held('down') && this.onGround && this.onPlank(w)) {
+      this.dropThru = true; this.dropT = .28; this.onGround = false; this.coyote = 0; this.airJumps = 1; this.vy = 60;
+    } else if (In.hit('jump')) this.jumpBuf = .12;
+    if (!this.onGround && !this.dropThru) this.mantle(w);
     if (this.onGround) { this.airJumps = 1; this.tumbleT = 0; }
     if (this.tumbleT > 0) this.tumbleT = Math.max(0, this.tumbleT - dt);
     if (this.jumpBuf > 0 && !this.onGround && !(this.coyote > 0) && this.airJumps > 0 && !busyAir) {      // 2단 점프 — 공중제비
@@ -641,6 +646,27 @@ U.drawShadow = function (ctx, e, cx, cy) {
   ctx.fillStyle = 'rgba(0,0,0,' + (0.34 * air).toFixed(2) + ')';
   ctx.beginPath(); ctx.ellipse(sx, sy, rw, rh, 0, 0, 6.3); ctx.fill();
   ctx.restore();
+};
+
+/* 판자 위에 서 있는가 / 판자 끝에 발이 살짝 못 미치면 올라타기 */
+U.Player.prototype.onPlank = function (w) {
+  var by = this.y + this.h + 1, px, on = false;
+  for (px = this.x + 2; px <= this.x + this.w - 2; px += 5) {
+    if (w.solidAt(px, by)) return false;
+    if (w.platformAt(px, by)) on = true;
+  }
+  return on;
+};
+U.Player.prototype.mantle = function (w) {
+  if (this.vy < -40 || this.vy > 130) return;                    // 점프 정점 부근에서만
+  var feet = this.y + this.h, ty = Math.floor(feet / U.TILE), top = ty * U.TILE;
+  if (feet - top > 14 || feet - top <= 0) return;
+  for (var px = this.x + 2; px <= this.x + this.w - 2; px += 5) {
+    if (!w.platformAt(px, feet)) continue;
+    this.y = top - this.h; this.vy = 0; this.onGround = true;
+    U.fx.spawn(this.x + this.w / 2, top, 5, { col: '#c8b090', spd: 50, life: .25, z: this.z });
+    return;
+  }
 };
 
 U.Player.prototype.draw = function (ctx, cx, cy) {

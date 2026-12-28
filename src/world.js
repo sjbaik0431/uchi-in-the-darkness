@@ -146,6 +146,10 @@ U.World.prototype.build = function () {
     if (!r.chance(.055 * pd * 2)) continue;
     var py = gh[x] - r.int(4, 8), pw2 = r.int(3, 6);
     if (py < 4) continue;
+    // 사람이 오를 수 있는 높이로 낮춘다: 3칸(1단 점프) · 4~5칸(2단 점프). 판자 폭 안에서 가장 높은 땅이 기준
+    var hiG = 99, upH = [3, 3, 4, 5, 5][gh[x] - py - 4];
+    for (var hk = 0; hk < pw2 && x + hk < T; hk++) hiG = Math.min(hiG, gh[x + hk]);
+    py = Math.max(4, hiG - upH);
     if (this.crossing && x > this.crossing.x0 - 8 && x < this.crossing.x1 + 8) continue;   // 도하 구간 위에는 다른 발판을 두지 않는다 (난수 소비는 그대로 둔다)
     for (var k = 0; k < pw2 && x + k < T; k++) g[py][x + k] = 3;   // 3 = 통과 가능 발판
     x += pw2 + 2;
@@ -312,7 +316,8 @@ U.World.prototype.move = function (e, dt) {
     if (sy > 0 && !e.dropThru) {
       var b = e.y + e.h;
       var tyNow = Math.floor(b / U.TILE);
-      if (Math.floor(prevBottom / U.TILE) < tyNow) {
+      // 발이 판자 윗면에 '딱 붙어 있던' 경우도 받쳐야 한다 — 빼먹으면 착지 직후 서서히 가라앉아 떨어진다
+      if (prevBottom <= tyNow * U.TILE + .01) {
         for (var px = e.x + 2; px <= e.x + e.w - 2; px += 6) {
           if (this.platformAt(px, b)) {
             e.y = tyNow * U.TILE - e.h; e.vy = 0; e.onGround = true; break;
@@ -683,9 +688,16 @@ U.World.prototype.draw = function (ctx, cx, cy) {
       var px = x * T - cx, py = y * T - cy;
 
       if (t === 3) {                       // 통과 가능 발판
-        ctx.fillStyle = lit; ctx.fillRect(px, py, T, 3);
-        ctx.fillStyle = th.top; ctx.fillRect(px, py + 3, T, 3);
-        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(px, py + 6, T, 3);
+        // 바닥처럼 안쪽으로 U.DEPTH 만큼 물러나는 널판 — 캐릭터가 어느 깊이에 서도 판자 위에 있게 보인다
+        var stn = this.crossing && x >= this.crossing.x0 && x <= this.crossing.x1;
+        var wd = stn ? ['#4c5058', '#6a6f78', '#8b8f96', '#3a3e46'] : ['#4e3826', '#6b4f36', '#8a6a48', '#38281b'];
+        for (var bi = 0; bi < 4; bi++) { ctx.fillStyle = bi < 2 ? wd[0] : wd[1]; ctx.fillRect(px, py - U.DEPTH + bi * U.DEPTH / 4, T, U.DEPTH / 4 + .5); }
+        ctx.fillStyle = 'rgba(0,0,0,.28)';                                  // 널 이음매
+        ctx.fillRect(px, py - U.DEPTH * .75, T, 1); ctx.fillRect(px, py - U.DEPTH * .5, T, 1); ctx.fillRect(px, py - U.DEPTH * .25, T, 1);
+        if (this.tile(x - 1, y) !== 3) ctx.fillRect(px, py - U.DEPTH, 1, U.DEPTH);
+        if (this.tile(x + 1, y) !== 3) ctx.fillRect(px + T - 1, py - U.DEPTH, 1, U.DEPTH);
+        ctx.fillStyle = wd[2]; ctx.fillRect(px, py, T, 3);                  // 앞 모서리와 두께
+        ctx.fillStyle = wd[3]; ctx.fillRect(px, py + 3, T, 5);
         continue;
       }
       if (t === 2) {                       // 지표면

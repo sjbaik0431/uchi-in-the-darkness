@@ -11,6 +11,8 @@
       when: function (g) { return g.tipClock > 1.2; } },
     { id: 'atk',    txt: 'A 기본 공격(제자리) · S 우치 푸른 검기·길동 화살비(MP) · H 강공격. 물약을 주우면 초록=체력, 파랑=MP.  적을 벨 때마다 점수가 오릅니다.',
       when: function (g) { return g.tipClock > 6; } },
+    { id: 'plank',  txt: '나무판자는 점프로 올라섭니다.  높으면 공중에서 한 번 더 점프!  ↓ + Space 로 내려옵니다.',
+      when: function (g) { return g.tipClock > 9; } },
     { id: 'view',   txt: '[K] 를 누르면 2D ↔ 3D 탑뷰로 바뀝니다.  3D 에서는 ↑ ↓ 로 앞뒤 이동.',
       when: function (g) { return g.tipClock > 12; } },
     { id: 'near',   txt: '적 머리 위의 ! 는 큰 공격 예고.  L 회피 · I 가드로 피하세요.',

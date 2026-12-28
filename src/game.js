@@ -345,6 +345,9 @@ U.Game.prototype.update = function (dt) {
   var i;
   for (i = this.enemies.length - 1; i >= 0; i--) {
     var e = this.enemies[i];
+    // 플레이어가 아래에 있으면 적은 판자를 통과해 내려온다 (판자 위에 갇혀 안 내려오는 일을 막는다). 도하 징검돌은 예외
+    var onStone = w.crossing && e.x > (w.crossing.x0 - 2) * U.TILE && e.x < (w.crossing.x1 + 2) * U.TILE;
+    e.dropThru = !onStone && (e.dead || p.y + p.h > e.y + (e.h || 0) + 8);
     if (Math.abs(e.x - p.x) < 420 || e.isBoss) e.update(dt, w, this);
     if (e.gone) this.enemies.splice(i, 1);
   }
