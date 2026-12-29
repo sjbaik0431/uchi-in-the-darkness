@@ -393,7 +393,7 @@
     c.font = '18px "Malgun Gothic", sans-serif'; c.fillStyle = '#a89cb0';
     c.fillText('처치 ' + s.kills + '  ·  레벨 ' + s.lv + '  ·  별자리 ' + (s.stars ? s.stars.length : 0) + '/12  ·  난이도 ' + ['순', '상', '역'][(s.difficulty || 2) - 1] + title, 360, 292);
     c.font = '15px "Malgun Gothic", sans-serif'; c.fillStyle = '#6a5e74'; c.fillText('최고 기록 ' + U.fmt(U.best.get().score) + ' 점', 360, 330);
-    c.fillStyle = '#5a4e64'; c.fillText('원안 백종훈 · 기획 백상진 · 제작 Claude', 360, 366);
+    c.fillStyle = '#5a4e64'; c.fillText('원안 백종운(파르페) · 기획 백상진 · 제작 Claude', 360, 366);
     var url = cv.toDataURL('image/png');
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(6,4,10,.9);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;';

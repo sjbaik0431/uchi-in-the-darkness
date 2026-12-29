@@ -877,7 +877,7 @@ U.EndScene.prototype.draw = function (ctx) {
     '   시간 ' + Math.floor(s.time / 60) + '분', U.W / 2, 182);
   ctx.fillStyle = '#5a5468';
   ctx.fillText('우치 인 더 다크니스', U.W / 2, 214);
-  ctx.fillText('원안 백종훈 · 기획 백상진 · 제작 Claude', U.W / 2, 226);
+  ctx.fillText('원안 백종운(파르페) · 기획 백상진 · 제작 Claude', U.W / 2, 226);
   if (this.t > 4 && Math.floor(this.t * 2) % 2 === 0)
     ctx.fillText('[ Enter ]', U.W / 2, U.H - 16);
   ctx.globalAlpha = 1;
