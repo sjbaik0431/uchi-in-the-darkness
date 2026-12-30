@@ -355,6 +355,7 @@
       c.strokeStyle = 'rgba(220,235,255,.85)'; c.lineWidth = 1; c.beginPath();
       proj(p.x + 6, p.y + 8, p.z * DZ); c.moveTo(PX, PY); proj(p.anchor.x, p.anchor.y, p.z * DZ); c.lineTo(PX, PY); c.stroke();
     }
+    if (U.drawGates3D) U.drawGates3D(c, g, V);
     scenery(c, w, a, b, false);
     effects(c, g);
     for (i = 0; i < rains.length; i++) rain(c, rains[i]);

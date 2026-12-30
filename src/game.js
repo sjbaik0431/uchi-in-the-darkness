@@ -543,6 +543,7 @@ U.Game.prototype.drawHUD = function (ctx) {
   ctx.fillText('마기 ' + Math.round(s.magi) + '%', 8, 31);
 
   // 회복 스킬 [E] 쿨다운
+  if (!U.easy) {                                // 쉬운 조작에서는 자동이라 표시하지 않는다
   var hcd = this.player.healCd || 0;
   var hmax = (this.player.HEAL_CD && this.player.HEAL_CD[s.who]) || 24;
   var hx = 74, hy = 25;
@@ -573,6 +574,7 @@ U.Game.prototype.drawHUD = function (ctx) {
   ctx.textAlign = 'center';
   ctx.fillText(scd > 0 ? 'D ' + Math.ceil(scd) : 'D ' + sk.name, sx0 + 31, sy0 + 6);
   ctx.textAlign = 'left';
+  }
 
   // 캐릭터 · 무기
   ctx.textAlign = 'right';
@@ -770,7 +772,10 @@ U.TitleScene = function () {
 U.TitleScene.prototype.update = function (dt) {
   this.t += dt;
   var In = U.input;
-  var items = this.has ? 3 : 2;
+  var items = this.has ? 4 : 3;
+  if (this.idx === items - 1 && (In.hit('left') || In.hit('right') || In.hit('confirm') || In.hit('atk') || In.hit('jump'))) {
+    U.setEasy(!U.easy); U.audio.sfx('menu'); return;                     // 조작 : 쉬움 ↔ 전체
+  }
   if (In.hit('up')) { this.idx = (this.idx + items - 1) % items; U.audio.sfx('menu'); }
   if (In.hit('down')) { this.idx = (this.idx + 1) % items; U.audio.sfx('menu'); }
   if (this.idx === (this.has ? 2 : 1)) {
@@ -819,13 +824,21 @@ U.TitleScene.prototype.draw = function (ctx) {
   if (this.has) items.push('이어하기');
   items.push('새로 시작');
   items.push('난이도 :  ' + ['順 순', '常 상', '逆 역'][this.diff - 1] + '   (목숨 ' + (U.LIVES_BY_DIFF ? U.LIVES_BY_DIFF[this.diff] : 3) + ')');
+  items.push('조작 :  ' + (U.easy ? '쉬움 (자동 조준·막기·회복)' : '전체 (모든 기술 직접)'));
   ctx.font = '11px "Malgun Gothic"';
   for (i = 0; i < items.length; i++) {
     ctx.fillStyle = i === this.idx ? '#ffe8b0' : '#7a7488';
     ctx.fillText((i === this.idx ? '· ' : '') + items[i] + (i === this.idx ? ' ·' : ''),
-      U.W / 2, 158 + i * 20);
+      U.W / 2, 154 + i * 18);
   }
   if (U.meta && U.meta.hell()) { ctx.fillStyle = '#ffd860'; ctx.font = '9px "Malgun Gothic"'; ctx.fillText('天劍 해금 — 새 게임 시작 시 장착', U.W / 2, 232); }
+  if (U.easy) {
+    ctx.fillStyle = '#cfe0ff'; ctx.font = 'bold 11px "Malgun Gothic"';
+    ctx.fillText('← → 이동    Space 점프    A 공격    S 기술', U.W / 2, U.H - 22);
+    ctx.fillStyle = '#8fa0e0'; ctx.font = '8px "Malgun Gothic"';
+    ctx.fillText('이 네 가지면 충분합니다  ·  L 피하기  ·  Tab 메뉴  ·  K 2D↔3D', U.W / 2, U.H - 8);
+    return;
+  }
   ctx.fillStyle = '#3a3448'; ctx.font = '8px "Malgun Gothic"';
   ctx.fillText('← → 이동  ·  Space 점프  ·  A 공격(제자리)  ·  S 기술(검기·화살비)  ·  H 강공격  ·  L 회피  ·  I 막기', U.W / 2, U.H - 31);
   ctx.fillText('Shift 경공  ·  Q 교체  ·  E 회복  ·  D 광역 스킬  ·  F 마기 해방  ·  K 2D↔3D 시점  ·  Tab 메뉴', U.W / 2, U.H - 19);

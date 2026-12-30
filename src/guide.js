@@ -39,6 +39,7 @@
     for (var i = 0; i < TIPS.length; i++) {
       var tp = TIPS[i];
       if (seen[tp.id]) continue;
+      if (U.easy && (tp.id === 'move' || tp.id === 'atk')) { seen[tp.id] = 1; continue; }     // 쉬운 조작은 easy.js 가 직접 해 보며 가르친다
       if (tp.when(this)) { mark(tp.id); this.tip = { txt: tp.txt, t: 5, t0: 5 }; break; }
       break;                                   // 앞 안내를 본 뒤에만 다음 안내로 넘어간다(순서 유지)
     }

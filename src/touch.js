@@ -5,7 +5,7 @@
    · 입력은 키보드와 같은 U.input 으로 합쳐 넣는다(따로 분기하지 않는다). */
 (function () {
   if (typeof document === 'undefined' || !document.body) return;
-  var In = U.input, held = {}, root = null;
+  var In = U.input, held = {}, root = null, btns = [], tg = null;
 
   function press(a) { if (!held[a]) { held[a] = 1; if (!In.down[a]) In.pressed[a] = true; In.down[a] = true; } }
   function release(a) { if (held[a]) { held[a] = 0; In.down[a] = false; In.released[a] = true; } }
@@ -49,11 +49,12 @@
     // [라벨, 동작, 오른쪽 px, 아래 px, 작은 버튼 여부]
     [['공격', 'atk', 96, 38], ['강', 'heavy', 24, 74], ['점프', 'jump', 24, 8],
      ['S기술', 'qi', 168, 78], ['대시', 'dash', 168, 22], ['가드', 'guard', 100, 112], ['기술', 'skill', 30, 144],
-     ['시점', 'view', 200, 0, 1], ['교대', 'swap', 150, 0, 1], ['마기', 'magi', 100, 0, 1], ['확인', 'confirm', 50, 0, 1], ['메뉴', 'menu', 0, 0, 1]
+     ['회복', 'use', 236, 50], ['시점', 'view', 200, 0, 1], ['교대', 'swap', 150, 0, 1], ['마기', 'magi', 100, 0, 1], ['확인', 'confirm', 50, 0, 1], ['메뉴', 'menu', 0, 0, 1]
     ].forEach(function (b) {
       var n = el('div', ''); n.className = 'tb' + (b[4] ? ' s' : ''); n.textContent = b[0];
       if (b[4]) { n.style.top = 'max(8px,env(safe-area-inset-top))'; n.style.right = (b[2] + 8) + 'px'; }
       else { n.style.right = 'max(' + b[2] + 'px,env(safe-area-inset-right))'; n.style.bottom = 'max(' + (b[3] + 18) + 'px,env(safe-area-inset-bottom))'; }
+      btns.push({ n: n, a: b[1], l: b[0], s: b[4], r: n.style.right, b: n.style.bottom });
       var pid = null;
       n.addEventListener('pointerdown', function (e) { pid = e.pointerId; n.setPointerCapture(e.pointerId); n.classList.add('on'); press(b[1]); e.preventDefault(); });
       function up(e) { if (pid !== null && e.pointerId !== pid) return; pid = null; n.classList.remove('on'); release(b[1]); }
@@ -61,6 +62,9 @@
       root.appendChild(n);
     });
     document.body.appendChild(root); root.insertBefore(css, root.firstChild);
+    tg = el('div', ''); tg.className = 'tb s tg'; tg.style.top = 'max(8px,env(safe-area-inset-top))'; tg.style.right = '258px';
+    tg.addEventListener('pointerdown', function (e) { U.setEasy(!U.easy); e.preventDefault(); }); root.appendChild(tg);
+    U.isTouch = true; U.touchLayout();
     var rot = el('div', 'trot'); rot.innerHTML = '📱 가로 화면으로 돌려주세요<br><span style="font-size:12px;font-weight:400;color:#9aa4d0">우치 인 더 다크니스는 가로 화면에서 플레이합니다</span>';
     rot.className = 'show'; document.body.appendChild(rot);
     // 첫 터치 후에는 세로 안내를 닫지 않고 방향이 바뀌면 자동으로 사라지게 둔다(CSS 미디어 쿼리)
@@ -70,6 +74,21 @@
   }
   function el(t, id) { var n = document.createElement(t); if (id) n.id = id; return n; }
 
+  /* 쉬운 조작 = 큰 버튼 넷(공격·점프·기술·피하기), 전체 조작 = 모든 버튼 */
+  var EASY = { atk: [96, 26, 84], jump: [10, 60, 70], qi: [106, 122, 66], dash: [194, 30, 60] };
+  U.touchLayout = function () {
+    if (tg) tg.textContent = U.easy ? '쉬움' : '전체';
+    btns.forEach(function (q) {
+      var e = EASY[q.a], st = q.n.style;
+      if (q.s) { st.display = U.easy && q.a === 'magi' ? 'none' : ''; return; }
+      st.display = U.easy && !e ? 'none' : '';
+      if (U.easy && e) {
+        st.width = st.height = e[2] + 'px'; st.fontSize = '16px';
+        st.right = 'max(' + e[0] + 'px,env(safe-area-inset-right))'; st.bottom = 'max(' + e[1] + 'px,env(safe-area-inset-bottom))';
+        q.n.textContent = { qi: '기술', dash: '피하기' }[q.a] || q.l;
+      } else { st.width = st.height = st.fontSize = ''; st.right = q.r; st.bottom = q.b; q.n.textContent = q.l; }
+    });
+  };
   U.touchOn = function () { try { build(); } catch (e) {} };
   var coarse = false;
   try { coarse = (matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window; } catch (e) {}
