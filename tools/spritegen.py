@@ -42,6 +42,10 @@ def shade(c, f):
     )
 
 
+def P_(**kw):
+    return kw
+
+
 # ---------------------------------------------------------------- 골격 정의
 # 각도 규약: 0 = 아래 방향, 양수 = 앞(오른쪽) 방향으로 회전
 L_TORSO, L_THIGH, L_SHIN, L_UARM, L_FARM, L_NECK = 10.0, 8.5, 8.5, 6.5, 6.5, 3.0
@@ -440,6 +444,49 @@ def sword_arms(j, th, g):
     j["armang_f"] = th
 
 
+# ---------------------------------------------------------------- 공중 공격 (참고 그림 2장)
+# 우치: 뒤손의 검을 머리 뒤 위로 치켜들고 앞손바닥을 내뻗는다. 뒤 무릎은 높이 접고 앞다리는 길게 뻗는다 → 온몸으로 내려벤다.
+# 길동: 같은 하체(뒤 무릎을 바싹 접고 앞다리를 뻗음)에 활을 뺨까지 당겨 쏜다.
+AIR_N = 6
+AIR_CELL, AIR_PAD = 72, 12           # 치켜든 검 끝이 잘리지 않게 48 칸보다 넓은 전용 칸을 쓴다
+#  몸 포즈,  검 쥔 손(어깨 기준),  검 각도,  앞손(어깨 기준),  검이 몸 앞에 보이는가
+AIR_SWORD = [
+    (P_(lean=4, hipB=-58, kneeB=112, hipF=12, kneeF=26, head=0, dy=0), (-8.0, -3.0), 196, (7.0, 1.0), False),
+    (P_(lean=9, hipB=-80, kneeB=120, hipF=27, kneeF=1, head=-3, dy=-1), (-9.5, -11.5), 126, (11.5, 1.5), False),
+    (P_(lean=6, hipB=-84, kneeB=122, hipF=30, kneeF=-2, head=-3, dy=-1), (-10.5, -12.5), 134, (12.5, 0.5), False),
+    (P_(lean=22, hipB=-66, kneeB=96, hipF=32, kneeF=2, head=-4, dy=0), (10.0, -3.0), 92, (4.0, 5.0), True),
+    (P_(lean=28, hipB=-52, kneeB=80, hipF=26, kneeF=10, head=-6, dy=0), (9.0, 6.0), 38, (-2.0, 6.5), True),
+    (P_(lean=22, hipB=-42, kneeB=66, hipF=20, kneeF=18, head=-4, dy=0), (6.5, 8.0), 14, (0.0, 7.0), True),
+]
+#  몸 포즈,  당김 0..1,  발사 여부,  조준각(위쪽이 음수)
+AIR_BOW = [
+    (P_(lean=2, hipB=-40, kneeB=112, hipF=16, kneeF=22, head=0, dy=0), 0.30, False, -0.05),
+    (P_(lean=-2, hipB=-54, kneeB=142, hipF=34, kneeF=1, head=1, dy=-1), 0.80, False, -0.12),
+    (P_(lean=-4, hipB=-56, kneeB=148, hipF=38, kneeF=-2, head=2, dy=-1), 1.00, False, -0.14),
+    (P_(lean=-9, hipB=-56, kneeB=146, hipF=38, kneeF=-2, head=1, dy=-1, dx=-1), 0.95, True, -0.14),
+    (P_(lean=-6, hipB=-50, kneeB=128, hipF=34, kneeF=4, head=1, dy=0), 0.85, True, -0.10),
+    (P_(lean=0, hipB=-38, kneeB=96, hipF=24, kneeF=14, head=0, dy=0), 0.55, True, 0.0),
+]
+
+
+def air_sword_arms(j, hs, hp):
+    sh = j["shoulder"]
+    hb, hf = (sh[0] + hs[0], sh[1] + hs[1]), (sh[0] + hp[0], sh[1] + hp[1])
+    j["hand_b"], j["hand_f"] = hb, hf
+    j["elbow_b"] = ((sh[0] + hb[0]) / 2 - 0.8, (sh[1] + hb[1]) / 2 + 1.6)
+    j["elbow_f"] = ((sh[0] + hf[0]) / 2, (sh[1] + hf[1]) / 2 + 1.0)
+
+
+def draw_palm(d, h, skin):
+    """앞으로 활짝 편 손바닥"""
+    d.ellipse([h[0] - 2.4, h[1] - 2.4, h[0] + 2.4, h[1] + 2.4], fill=skin, outline=OUTLINE)
+    for a in (-62, -28, 4, 38):
+        q0, q1 = (h[0] + 2 * math.cos(math.radians(a)), h[1] + 2 * math.sin(math.radians(a))), \
+                 (h[0] + 5 * math.cos(math.radians(a)), h[1] + 5 * math.sin(math.radians(a)))
+        d.line([q0, q1], fill=OUTLINE, width=2)
+        d.line([q0, q1], fill=skin, width=1)
+
+
 # ---------------------------------------------------------------- 캐릭터 렌더
 def draw_char(cfg, p, magi_only=False, anim=None):
     """포즈 p로 캐릭터 1프레임 렌더. magi_only=True면 마기 문양 오버레이만."""
@@ -451,7 +498,17 @@ def draw_char(cfg, p, magi_only=False, anim=None):
     swmode = (cfg.get("weapon") == "sword" and anim in SWORD_ANIMS)
     if swmode:
         p, _th, _g = sword_override(anim, p.get("_f", 0.0))
+    airsw = None
+    if anim == "air":
+        if cfg.get("weapon") == "bow":
+            p, _dw, _rel, _aim = AIR_BOW[p["_i"]]
+            bowmode = not magi_only
+        else:
+            airsw = AIR_SWORD[p["_i"]]
+            p = airsw[0]
     j = skeleton(p)
+    if airsw:
+        air_sword_arms(j, airsw[1], airsw[3])
     if bowmode:
         bow_arms(j, _dw, _rel, _aim)
     if swmode:
@@ -496,22 +553,32 @@ def draw_char(cfg, p, magi_only=False, anim=None):
             d.line([qb, (qb[0] + dx, qb[1] + dy)], fill=C("#8A6A42"), width=1)
             d.point([(qb[0] + dx, qb[1] + dy)], fill=C("#F0E8D0"))
 
+    if anim == "air":                   # 뒤로 휘날리는 옷자락 — 다리보다 먼저(뒤에) 그린다
+        q, sk = j["pelvis"], cfg.get("robe_skirt", robe)
+        poly(d, [(q[0] - 3, q[1] - 2), (q[0] + 4, q[1] - 1), (q[0] + 2, q[1] + 8), (q[0] - 6, q[1] + 12),
+                 (q[0] - 13, q[1] + 11), (q[0] - 9, q[1] + 6)], shade(sk, 0.72))
+        d.line([(q[0] - 12, q[1] + 11), (q[0] - 6, q[1] + 12), (q[0] + 1, q[1] + 8)], fill=cfg.get("hem_trim", cfg.get("edge", shade(sk, 1.3))), width=1)
+
     # 1) 뒤쪽 팔 · 뒤쪽 다리
-    if not (bowmode or swmode):
+    if airsw and not airsw[4]:          # 치켜든 검 — 머리 뒤로 지나간다
+        draw_sword(d, j["hand_b"], airsw[2], cfg)
+        arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve, cfg)
+        d.ellipse([j["hand_b"][0] - 2, j["hand_b"][1] - 2, j["hand_b"][0] + 2, j["hand_b"][1] + 2], fill=skin)
+    if not (bowmode or swmode or airsw):
         arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve_b, cfg, back=True)
-    limb(d, j["pel_b"], j["knee_b"], j["foot_b"], 5, cfg.get("pants_b", robe_b))
+    limb(d, j["pel_b"], j["knee_b"], j["foot_b"], 5, cfg.get("pants_b", robe_b) if anim != "air" else shade(cfg["air_pants"], 0.72))
     d.ellipse([j["foot_b"][0] - 3, j["foot_b"][1] - 2,
                j["foot_b"][0] + 3, j["foot_b"][1] + 2],
               fill=shade(boot, 0.85) if boot else shade(C("#2A2018"), 0.8))
 
     # 2) 앞쪽 다리
-    limb(d, j["pel_f"], j["knee_f"], j["foot_f"], 5, cfg.get("pants", shade(robe, 0.85)))
+    limb(d, j["pel_f"], j["knee_f"], j["foot_f"], 5, cfg.get("pants", shade(robe, 0.85)) if anim != "air" else cfg["air_pants"])
     d.ellipse([j["foot_f"][0] - 3, j["foot_f"][1] - 2,
                j["foot_f"][0] + 3, j["foot_f"][1] + 2],
               fill=boot or C("#6A5238"), outline=OUTLINE)
 
     # 3) 도포/치마 — 다리 위를 덮는다
-    hem = cfg.get("hem", 8)
+    hem = cfg.get("hem", 8) if anim != "air" else 4        # 공중에서는 앞자락이 들려 다리가 드러난다
     if hem > 0:
         wd = 4 + 2.4 * sn
         hipL = pt(j["pelvis"], lean - 90, wd)
@@ -745,6 +812,17 @@ def draw_char(cfg, p, magi_only=False, anim=None):
     if bowmode:   # 시위를 당기는 팔 — 얼굴 앞쪽(손이 뺨에 닿는다)
         arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve, cfg)
         d.ellipse([j["hand_b"][0] - 1.6, j["hand_b"][1] - 1.6, j["hand_b"][0] + 1.6, j["hand_b"][1] + 1.6], fill=skin)
+
+    if airsw:
+        arm(d, j["sh_f"], j["elbow_f"], j["hand_f"], 4, sleeve, cfg)
+        if airsw[4]:                    # 내려베는 순간부터는 검이 몸 앞으로 나온다
+            d.ellipse([j["hand_f"][0] - 2, j["hand_f"][1] - 2, j["hand_f"][0] + 2, j["hand_f"][1] + 2], fill=skin)
+            arm(d, j["sh_b"], j["elbow_b"], j["hand_b"], 4, sleeve, cfg)
+            draw_sword(d, j["hand_b"], airsw[2], cfg)
+            d.ellipse([j["hand_b"][0] - 2, j["hand_b"][1] - 2, j["hand_b"][0] + 2, j["hand_b"][1] + 2], fill=skin)
+        else:
+            draw_palm(d, j["hand_f"], skin)
+        return img
 
     # 8) 앞쪽 팔 + 무기 (소매는 몸통보다 한 톤 밝게 — 실루엣 분리)
     arm(d, j["sh_f"], j["elbow_f"], j["hand_f"], 4, sleeve, cfg)
@@ -1061,8 +1139,29 @@ def build_sheet(render_fn):
     return sheet, meta
 
 
+def build_air(name, magi=False):
+    """공중 공격 전용 시트 — 72px 칸 한 줄"""
+    global CELL, PELVIS, L_THIGH, L_SHIN
+    keep = (CELL, PELVIS)
+    legs = (L_THIGH, L_SHIN)
+    L_THIGH, L_SHIN = 11.0, 11.0       # 뻗는 다리를 조금 과장한다
+    CHARS[name]["air_pants"] = C("#565C92") if name == "uchi" else C("#5A6E9C")
+    CELL, PELVIS = AIR_CELL, (keep[1][0] + AIR_PAD, keep[1][1] + AIR_PAD)
+    try:
+        sheet = Image.new("RGBA", (AIR_N * CELL, CELL), (0, 0, 0, 0))
+        for i in range(AIR_N):
+            sheet.paste(draw_char(CHARS[name], {"_i": i}, magi_only=magi, anim="air"), (i * CELL, 0))
+    finally:
+        CELL, PELVIS = keep
+        L_THIGH, L_SHIN = legs
+    return sheet
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    build_air("uchi").save(os.path.join(OUT, "uchi_air.png"))
+    build_air("uchi", True).save(os.path.join(OUT, "uchi_air_magi.png"))
+    build_air("gildong").save(os.path.join(OUT, "gildong_air.png"))
     manifest = {"cell": CELL, "cols": COLS, "anims": {}, "chars": {}}
 
     for name, cfg in CHARS.items():

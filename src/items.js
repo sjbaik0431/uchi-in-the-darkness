@@ -367,7 +367,7 @@
     s.mp -= QI_COST; this.qiCd = this.who === 'gildong' ? RAIN_TOTAL + 1 : QI_CD;
     // 제자리에서 베어 올린다 — 이동하지 않는다. 공격 모션만 빌리고(magiMove) 판정은 검기가 맡는다.
     this.vx = 0;
-    if (this.who === 'gildong') { this.setState('atk1'); this.atkIdx = 0; this.magiMove = true; this.attacked = true; this.qiPend = .12; U.audio.sfx('bow'); return; }
+    if (this.who === 'gildong') { this.setState('atk1'); this.airAtk = !this.onGround; this.tumbleT = 0; this.atkIdx = 0; this.magiMove = true; this.attacked = true; this.qiPend = .12; U.audio.sfx('bow'); return; }
     this.setState(this.who === 'uchi' ? 'atk1' : 'atk1'); this.atkIdx = 0; this.magiMove = true; this.attacked = true;
     this.qiPend = .12;
     U.audio.sfx('slash2');

@@ -151,6 +151,13 @@ U.loadSprites = function () {
   })).then(function () {
     // 적은 종류마다 복식·무기·색이 다른 고유 도트(assets/sprites/mob_*.png)를 쓴다.
     // 요물만 비인간형이라 색조 변환으로 독초빛을 입힌다.
+    // 공중 공격 — 72px 칸 전용 시트(tools/spritegen.py build_air). 없으면 평소 공격 그림을 쓴다
+    return Promise.all(['uchi_air', 'uchi_air_magi', 'gildong_air'].map(function (n) {
+      return U.loadImage('assets/sprites/' + n + '.png').then(function (img) {
+        U.sprites[n] = new U.Sprite(img, { air: { row: 0, frames: 6 } });
+      }, function () {});
+    }));
+  }).then(function () {
     var R = U.recolorSprite;
     R('yomul',          'yomul',        '#c8ff10', .55);   // 요물 — 독초 연두빛 노랑
   });

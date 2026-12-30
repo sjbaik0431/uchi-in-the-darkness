@@ -195,12 +195,16 @@ U.Player.prototype.attack = function (heavy) {
   this.atkIdx = now;
   var d = chain[now];
   this.thrustN = 0;
+  this.state = '';                                 // 이어지는 공격에서도 동작을 처음부터
   this.setState(d.anim || ('atk' + Math.min(3, now + 1)));
+  this.airAtk = !this.onGround || d.motion === 'slam';       // 공중 공격 모션 (땅에서 쓴 강공격도 도약한다)
+  var wasAir = !this.onGround; this.tumbleT = 0;
   U.audio.sfx('slash' + Math.min(3, now + 1));
 
   // 모션별 초기 이동 — 포즈 시트의 동선을 그대로 옮긴다
   var m = d.motion;
   if (m === 'slam') { this.vy = -(d.leap || 250); this.onGround = false; this.vx += this.face * 70; }      // 강공격(H)만 도약한다
+  else if (wasAir) { this.vy = Math.min(this.vy, 40) * .5; if (m === 'kick') this.iframe = Math.max(this.iframe, .1); }  // 공중에서는 뛰던 힘을 살리고 잠깐 떠 있는다
   else { this.vx = 0; if (m === 'kick') this.iframe = Math.max(this.iframe, .1); }                          // 기본 공격은 제자리에서 휘두른다
 };
 
@@ -216,12 +220,17 @@ U.Player.prototype.spawnHit = function () {
   var m = d.motion;
 
   if (m === 'backspin') {
-    // ① 백스핀 — 양옆을 한 번에 쓸어버리는 광역 판정
+    // ① 백스핀 — 양옆을 한 번에 쓸어버리는 광역 판정 (공중에서는 아래로 조금 더 길게 내려벤다)
+    var inAir = this.airAtk && !this.onGround;
     this.g.hits.push(new U.Hit({
-      x: this.x - reach, y: this.y - 12 * U.S, w: reach * 2 + this.w, h: (d.height || 44) * U.S,
+      x: this.x - reach, y: this.y - 12 * U.S, w: reach * 2 + this.w, h: (d.height || 44) * U.S + (inAir ? 22 : 0),
       dmg: d.dmg * this.dmgMul(), kb: d.kb, dir: this.face, owner: 'player',
       life: .16, stun: d.stun, pierce: 99, z: this.z, ztol: .5
     }));
+    if (inAir) {                       // 자세가 보이도록 고리 없이 앞쪽 검광 하나만
+      U.fx.slash(cxp + this.face * 10, cyp + 6, this.face, col, 1.5, { arc: 1.7, z: this.z });
+      U.camera.kick(3); return;
+    }
     U.fx.slash(cxp, cyp, this.face, col, 1.35, { arc: 2.4, z: this.z });          // 대회전 트레일
     U.fx.slash(cxp, cyp, -this.face, 'rgba(220,235,255,.8)', 1.15, { arc: 2.4, z: this.z });
     U.fx.ring(cxp, cyp, { z: this.z, r0: 8, r1: 62, life: .4, col: 'rgba(235,245,255,.7)', lw: 3 });
@@ -669,6 +678,27 @@ U.Player.prototype.mantle = function (w) {
   }
 };
 
+/* ── 공중 공격 모션 ── 0 도사림 · 1~2 치켜든 자세(활은 만작) · 3 타격 · 4~5 마무리. 땅에 닿으면 평소 그림으로 돌아간다 */
+U.Player.prototype.airFrame = function () {
+  if (!this.airAtk || this.onGround || this.dead || this.state.indexOf('atk') !== 0) return -1;
+  var d = U.ATK[this.who][this.atkIdx] || {}, hit = this.qiPend > 0 || this.magiMove ? .12 : d.hit || .15, dur = Math.max(hit + .16, d.dur || .4), t = this.t;
+  if (t < hit) { var k = t / hit; return k < .22 ? 0 : k < .6 ? 1 : 2; }
+  return Math.min(5, 3 + Math.floor((t - hit) / (dur - hit) * 3));
+};
+U.Player.prototype.airSprite = function () {
+  var id = this.who + '_air', base = U.sprites[id], oc = U.curOutfit && U.curOutfit(this.g.save);
+  if (!base) return null;
+  if (!oc || !U.GEAR[oc]) return base;
+  if (!U.sprites[id + '@' + oc]) U.recolorSprite(id, id + '@' + oc, U.GEAR[oc].col, U.GEAR[oc].lift || .12);
+  return U.sprites[id + '@' + oc] || base;
+};
+U.drawAir = function (ctx, spr, x, y, D, f, flip, al) {      // 48px 그림과 같은 축척: 사방으로 12px(=D/4)씩 넓다
+  var N = 72, S = D * 1.5, dx = Math.round(x - D / 4), dy = Math.round(y - D / 4);
+  ctx.save(); if (al !== undefined) ctx.globalAlpha = al;
+  if (flip) { ctx.translate(dx + S, dy); ctx.scale(-1, 1); dx = dy = 0; }
+  ctx.drawImage(spr.img, f * N, 0, N, N, dx, dy, S, S); ctx.restore();
+};
+
 U.Player.prototype.draw = function (ctx, cx, cy) {
   U.drawShadow(ctx, this, cx, cy);
   cy += this.z * U.DEPTH;                       // 깊이만큼 화면 위로 민다
@@ -691,13 +721,16 @@ U.Player.prototype.draw = function (ctx, cx, cy) {
     ctx.rotate((1 - this.tumbleT / U.TUMBLE_DUR) * Math.PI * 2 * (this.face > 0 ? 1 : -1));
     ctx.translate(-(x + D / 2), -(y + D * .62));
   }
-  this.spr.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, undefined, sc);
+  var air = this.airFrame(), aSpr = air >= 0 ? this.airSprite() : null;
+  if (aSpr) U.drawAir(ctx, aSpr, x, y, D, air, drawFlip);
+  else this.spr.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, undefined, sc);
   // 마기 문양 오버레이 — 마기가 오를수록 진해진다
   if (this.who === 'uchi') {
     var m = this.g.save.magi;
     if (m > 8) {
       var al = U.clamp((m - 8) / 70, 0, 1);
-      U.sprites.uchi_magi.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, al, sc);
+      if (aSpr) { if (U.sprites.uchi_air_magi) U.drawAir(ctx, U.sprites.uchi_air_magi, x, y, D, air, drawFlip, al); }
+      else U.sprites.uchi_magi.draw(ctx, x, y, drawAnim, drawFrame, drawFlip, al, sc);
     }
   }
   if (tum) ctx.restore();
