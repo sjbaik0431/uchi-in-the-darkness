@@ -273,9 +273,8 @@ U.Game.prototype.hellClear = function () {
   this.save.points += 10; U.audio.sfx('purify'); U.camera.kick(8);
   this.after(1.5, function () {
     self.startDialogue2([
-      ['', '', '붉은 문이 소리 없이 닫힌다. 마당에 검 한 자루가 꽂혀 있다.'],
-      ['', '', '천검(天劍) 획득 — 공격력 +50%, 근접 타격이 방패를 부순다.'],
-      ['', '', '(다음 새 게임부터 시작할 때 손에 쥐고 나온다.)']
+      ['', '', '천검(天劍) 획득!  공격력 +50%, 근접 타격이 방패를 부순다.'],
+      ['', '', '다음 새 게임부터 손에 쥐고 시작한다.']
     ]);
     self.afterDialogue = function () { U.setScene(new U.EndScene(self.save)); };
   });

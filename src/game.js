@@ -80,9 +80,7 @@ U.Game.prototype.purifyRitual = function () {
   else if (m >= 60) { lose = 4; hpCut = .20; enhCut = 0; }
   else if (m >= 30) { lose = 2; hpCut = 0; enhCut = 0; }
   if (lose === 0) {
-    this.startDialogue2([['', '', '제단 앞. 사인검이 조용하다.'],
-      ['우치', 'uchi', '…치를 대가가 없군.'],
-      ['길동', 'gildong', '잘 참았다, 우치야.']]);
+    this.startDialogue2([['길동', 'gildong', '마기에 먹히지 않았구나. 잘 참았다, 우치야!', { f: 2 }]]);
     return;
   }
   var lost = s.stars.splice(Math.max(0, s.stars.length - lose), lose);
@@ -92,13 +90,9 @@ U.Game.prototype.purifyRitual = function () {
   U.audio.setMagi(s.magi);
   U.audio.sfx('purify');
   var lines = [
-    ['', '', '제단 앞. 마기를 끊지 않으면 한 걸음도 나아갈 수 없다.'],
-    ['우치', 'uchi', '…끊는다.'],
-    ['', '', '별자리 ' + lost.length + '개가 검신에서 꺼진다.']
+    ['우치', 'uchi', '마기를 끊겠다. 대가는 치르지.', { f: 2, e: '…' }],
+    ['', '', '별자리 ' + lost.length + '개 소멸' + (hpCut ? ' · 최대 체력 -' + Math.round(hpCut * 100) + '%' : '') + (enhCut ? ' · 사인검 강화 -' + enhCut : '')]
   ];
-  if (hpCut) lines.push(['', '', '몸이 무겁다. 최대 체력 ' + Math.round(hpCut * 100) + '% 손실.']);
-  if (enhCut) lines.push(['', '', '사인검의 날이 무뎌졌다. 강화 -' + enhCut + '.']);
-  lines.push(['길동', 'gildong', '…이게 네가 빌려 쓴 값이다, 우치야.']);
   this.startDialogue2(lines);
 };
 
